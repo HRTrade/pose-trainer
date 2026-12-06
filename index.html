@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AI Pose Trainer - Isometrik</title>
+  <title>AI Pose Trainer - 6 Gerakan Isometrik</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
@@ -18,7 +18,7 @@
 
     .controls { padding: 10px 14px; background: #1e293b; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #334155; }
     select, input, button { padding: 9px 11px; border-radius: 8px; border: 1px solid #475569; font-size: 0.88rem; font-weight: 600; background: #334155; color: #fff; }
-    select { flex: 1; min-width: 170px; }
+    select { flex: 1; min-width: 180px; }
     .target-group { display: flex; align-items: center; gap: 6px; background: #0f172a; padding: 4px 8px; border-radius: 8px; border: 1px solid #334155; }
     .target-group label { font-size: 0.78rem; color: #cbd5e1; white-space: nowrap; }
     .target-group input { width: 64px; padding: 6px 8px; text-align: center; background: #1e293b; }
@@ -35,9 +35,9 @@
     .guide-title { font-size: 0.88rem; font-weight: 700; color: #f8fafc; margin-bottom: 3px; }
     .guide-desc { font-size: 0.78rem; color: #cbd5e1; line-height: 1.35; }
 
-    .stage { position: relative; flex: 1; margin: 10px 14px 14px; border-radius: 14px; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; min-height: 300px; border: 1px solid #334155; }
-    video { display: none; }
-    canvas { width: 100%; height: 100%; max-height: 62vh; object-fit: contain; }
+    .stage { position: relative; flex: 1; margin: 10px 14px 14px; border-radius: 14px; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; min-height: 320px; border: 1px solid #334155; }
+    video { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
+    canvas { width: 100%; height: 100%; max-height: 62vh; object-fit: contain; display: block; }
 
     .hud { position: absolute; bottom: 12px; left: 12px; right: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(6px); border: 2px solid #475569; transition: border-color 0.2s, background 0.2s; }
     .hud.ok { border-color: #22c55e; }
@@ -52,19 +52,4 @@
     .progress-fill { height: 100%; width: 0%; background: #22c55e; transition: width 0.15s linear; }
     .hud.done .progress-fill { background: #eab308; width: 100%; }
   </style>
-</head>
-<body>
-
-<header>
-  <h1>AI Pose Trainer</h1>
-  <div class="timer-box">
-    <div id="timerMain" class="timer-main">0.0s / 30s</div>
-    <div id="timerSub" class="timer-sub">Menunggu pose benar</div>
-  </div>
-</header>
-
-<div class="controls">
-  <select id="modeSelect">
-    <option value="pushup">1. Push-up Hold</option>
-    <option value="splitsquat">2. Split Squat Hold</option>
-    <option value
+</head
