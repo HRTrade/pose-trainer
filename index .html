@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI Pose Trainer - 6 Gerakan Isometrik</title>
+  <!-- MediaPipe Pose & Drawing Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; min-height: 100vh; }
+    header { padding: 12px 16px; background: #1e293b; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
+    header h1 { font-size: 1rem; font-weight: 700; }
+    .controls { padding: 12px 16px; background: #1e293b; display: flex; flex-wrap: wrap; gap: 8px; }
+    select, button { padding: 10px 12px; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 600; }
+    select { flex: 1; min-width: 180px; background: #334155; color: #fff; }
+    button { background: #3b82f6; color: #fff; cursor: pointer; }
+    button.secondary { background: #475569; }
+    button:active { opacity: 0.85; }
+    .stage { position: relative; flex: 1; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; }
+    video { display: none; }
+    canvas { width: 100%; height: 100%; max-height: 72vh; object-fit: contain; }
+    .hud { position: absolute; bottom: 16px; left: 16px; right: 16px; padding: 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(6px); border: 2px solid #475569; transition: border-color 0.2s; }
+    .hud.ok { border-color: #22c55e; }
+    .hud.warn { border-color: #ef4444; }
+    .status-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .feedback-text { font-size: 1.15rem; font-weight: 700; color: #fff; }
+    .hud.ok .feedback-text { color: #4ade80; }
+    .hud.warn .feedback-text { color: #f87171; }
+    .hint { font-size: 0.8rem; color: #cbd5e1; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>AI Pose Trainer</h1>
+  <span id="timer" style="font-weight:700; color:#38bdf8;">Tahan: 0.0 dtk</span>
+</header>
+
+<div class="controls">
+  <select id="modeSelect">
+    <option value="pushup">1. Push-up Hold</option>
+    <option value="splitsquat">2. Split Squat Hold</option>
+    <option value="overcoming">3. Overcoming Hold (Tarik Handuk)</option>
+    <option value="hollow">4. Hollow Body Hold</option>
+    <option value="handstand">5. Wall Handstand</option>
+    <option value="lsit">6. L-Sit Hold</option>
+  </select>
+  <button id="startBtn">Mulai Kamera</button>
+  <button id="flipBtn" class="secondary">Balik Kamera</button>
+  <button id="voiceBtn" class="secondary">Suara: ON</button>
+</div>
+
+<div class="stage">
+  <video id="inputVideo" playsinline></video>
+  <canvas id="outputCanvas"></canvas>
+
+  <div id="hudBox" class="hud">
+    <div class="status-title">
+      <span id="modeLabel">Mode: Push-up Hold</span>
+      <span id="angleDebug">Sudut: -</span>
+    </div>
+    <div id="feedbackText" class="feedback-text">Klik "Mulai Kamera" lalu posisikan seluruh badan terlihat dari samping.</div>
+    <div id="hintText" class="hint">Tips: Taruh HP menyandar 1.5 - 2 meter dari samping tubuh agar seluruh sendi terbaca jelas.</div>
+  </div>
+</div>
+
+<script>
+  const videoElement = document.getElementById('inputVideo');
+  const canvasElement = document.getElementById('outputCanvas');
+  const canvasCtx = canvasElement.getContext('2d');
+  const modeSelect = document.getElementById('modeSelect');
+  const startBtn = document.getElementById('startBtn');
+  const flipBtn = document.getElementById('flipBtn');
+  const voiceBtn = document.getElementById('voiceBtn');
+  const hudBox = document.getElementById('hudBox');
+  const feedbackText = document.getElementById('feedbackText');
+  const hintText = document.getElementById('hintText');
+  const modeLabel = document.getElementById('modeLabel');
+  const angleDebug = document.getElementById('angleDebug');
+  const timerEl = document.getElementById('timer');
+
+  let facingMode = 'user'; // 'user' (depan) atau 'environment' (belakang)
+  let voiceEnabled = true;
+  let lastSpoken = '';
+  let lastSpeakTime = 0;
+  let holdStartTime = null;
+  let stream = null;
+  let animId = null;
+
+  const hints = {
+    pushup: 'Posisi samping: Dada sejengkal dari lantai, badan lurus, siku masuk.',
+    splitsquat: 'Posisi samping: Kuda-kuda depan-belakang, lutut belakang hampir menyentuh lantai.',
+    overcoming: 'Posisi samping/depan: Tarik handuk kuat-kuat, siku menekuk sekitar 90 derajat.',
+    hollow: 'Posisi samping telentang: Punggung bawah menempel lantai, bahu & kaki terangkat.',
+    handstand: 'Posisi samping di dinding: Badan terbalik vertikal, siku lurus mengunci.',
+    lsit: 'Posisi samping di kursi/lantai: Tangan lurus menekan ke bawah, kaki terangkat lurus.'
+  };
+
+  modeSelect.addEventListener('change', () => {
+    modeLabel.textContent = 'Mode: ' + modeSelect.options[modeSelect.selectedIndex].text;
+    hintText.textContent = 'Tips: ' + hints[modeSelect.value];
+    holdStartTime = null;
+  });
+
+  voiceBtn.addEventListener('click', () => {
+    voiceEnabled = !voiceEnabled;
+    voiceBtn.textContent = voiceEnabled ? 'Suara: ON' : 'Suara: OFF';
+  });
+
+  flipBtn.addEventListener('click', async () => {
+    facingMode = facingMode === 'user' ? 'environment' : 'user';
+    if (stream) await startCamera();
+  });
+
+  function speak(text) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    const now = Date.now();
+    // Ucapkan ulang hanya jika pesan berubah atau sudah lewat 4.5 detik
+    if (text !== lastSpoken || now - lastSpeakTime > 4500) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'id-ID';
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+      lastSpoken = text;
+      lastSpeakTime = now;
+    }
+  }
+
+  // Hitung sudut di titik B dari tiga titik A-B-C (dalam derajat)
+  function calcAngle(a, b, c) {
+    const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+    let angle = Math.abs(radians * 180.0 / Math.PI);
+    if (angle > 180.0) angle = 360 - angle;
+    return Math.round(angle);
+  }
+
+  // Ambil sisi tubuh yang lebih jelas terlihat kamera (kiri atau kanan)
+  function getBestSide(lm) {
+    const leftScore = (lm[11].visibility + lm[13].visibility + lm[23].visibility + lm[25].visibility) / 4;
+    const rightScore = (lm[12].visibility + lm[14].visibility + lm[24].visibility + lm[26].visibility) / 4;
+    if (leftScore >= rightScore) {
+      return { shoulder: lm[11], elbow: lm[13], wrist: lm[15], hip: lm[23], knee: lm[25], ankle: lm[27] };
+    } else {
+      return { shoulder: lm[12], elbow: lm[14], wrist: lm[16], hip: lm[24], knee: lm[26], ankle: lm[28] };
+    }
+  }
+
+  function evaluatePose(lm) {
+    const s = getBestSide(lm);
+    if (s.shoulder.visibility < 0.5 || s.hip.visibility < 0.5) {
+      return { ok: false, msg: 'Seluruh tubuh belum terlihat jelas di kamera.', debug: '-' };
+    }
+
+    const elbowAngle = calcAngle(s.shoulder, s.elbow, s.wrist);
+    const bodyAngle = calcAngle(s.shoulder, s.hip, s.ankle);
+    const hipAngle = calcAngle(s.shoulder, s.hip, s.knee);
+    const kneeAngle = calcAngle(s.hip, s.knee, s.ankle);
+    const mode = modeSelect.value;
+
+    if (mode === 'pushup') {
+      const debug = `Badan:${bodyAngle}° | Siku:${elbowAngle}°`;
+      if (bodyAngle < 155) return { ok: false, msg: 'Pinggul turun atau terlalu tinggi, luruskan badan.', debug };
+      if (elbowAngle > 135) return { ok: false, msg: 'Turunkan dada lebih rendah, tekuk siku.', debug };
+      if (elbowAngle < 55) return { ok: false, msg: 'Terlalu rendah, naikkan dada sedikit.', debug };
+      return { ok: true, msg: 'Posisi Push-up Hold tepat! Tahan posisi.', debug };
+    }
+
+    if (mode === 'splitsquat') {
+      const lKnee = calcAngle(lm[23], lm[25], lm[27]);
+      const rKnee = calcAngle(lm[24], lm[26], lm[28]);
+      const debug = `Lutut Kiri:${lKnee}° | Kanan:${rKnee}°`;
+      if (lKnee > 130 && rKnee > 130) return { ok: false, msg: 'Turunkan pinggul lebih rendah hingga lutut menekuk 90 derajat.', debug };
+      if (lKnee < 65 || rKnee < 65) return { ok: false, msg: 'Tekukan lutut terlalu dalam, naikkan sedikit.', debug };
+      return { ok: true, msg: 'Split Squat tepat! Jaga dada tetap tegak.', debug };
+    }
+
+    if (mode === 'overcoming') {
+      const debug = `Sudut Siku:${elbowAngle}°`;
+      if (elbowAngle > 125) return { ok: false, msg: 'Siku kurang menekuk, tarik handuk lebih dekat.', debug };
+      if (elbowAngle < 60) return { ok: false, msg: 'Siku terlalu rapat, renggangkan ke sudut 90 derajat.', debug };
+      return { ok: true, msg: 'Sudut tarik pas! Tarik maksimal dan tahan.', debug };
+    }
+
+    if (mode === 'hollow') {
+      const debug = `Pinggul:${hipAngle}° | Lutut:${kneeAngle}°`;
+      if (kneeAngle < 145) return { ok: false, msg: 'Lutut kurang lurus, luruskan kaki ke depan.', debug };
+      if (hipAngle > 168) return { ok: false, msg: 'Angkat kaki dan bahu sedikit lebih tinggi.', debug };
+      if (hipAngle < 120) return { ok: false, msg: 'Kaki terlalu tinggi, turunkan sedikit agar perut mengunci.', debug };
+      return { ok: true, msg: 'Hollow Body tepat! Kunci punggung bawah di lantai.', debug };
+    }
+
+    if (mode === 'handstand') {
+      const isUpsideDown = s.wrist.y > s.shoulder.y && s.shoulder.y > s.hip.y;
+      const debug = `Siku:${elbowAngle}° | Badan:${bodyAngle}°`;
+      if (!isUpsideDown) return { ok: false, msg: 'Posisi belum terbalik, naikkan kaki ke dinding.', debug };
+      if (elbowAngle < 160) return { ok: false, msg: 'Siku kurang lurus, kunci lengan dan dorong lantai.', debug };
+      if (bodyAngle < 155) return { ok: false, msg: 'Pinggang melengkung, kencangkan bokong dan luruskan badan.', debug };
+      return { ok: true, msg: 'Wall Handstand lurus dan solid! Tahan.', debug };
+    }
+
+    if (mode === 'lsit') {
+      const debug = `Siku:${elbowAngle}° | Pinggul:${hipAngle}° | Lutut:${kneeAngle}°`;
+      if (elbowAngle < 160) return { ok: false, msg: 'Siku kurang lurus, tekan tumpuan dan kunci lengan.', debug };
+      if (kneeAngle < 145) return { ok: false, msg: 'Lutut masih menekuk, luruskan kaki ke depan.', debug };
+      if (hipAngle > 115) return { ok: false, msg: 'Angkat kaki lebih tinggi sejajar pinggul.', debug };
+      return { ok: true, msg: 'L-Sit sempurna! Tahan bahu tetap turun.', debug };
+    }
+
+    return { ok: false, msg: 'Memindai pose...', debug: '-' };
+  }
+
+  const pose = new Pose({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+  });
+
+  pose.setOptions({
+    modelComplexity: 1,
+    smoothLandmarks: true,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+
+  pose.onResults((results) => {
+    canvasElement.width = videoElement.videoWidth;
+    canvasElement.height = videoElement.videoHeight;
+
+    canvasCtx.save();
+    canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+    // Mirror tampilan jika memakai kamera depan
+    if (facingMode === 'user') {
+      canvasCtx.translate(canvasElement.width, 0);
+      canvasCtx.scale(-1, 1);
+    }
+
+    canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+
+    if (results.poseLandmarks) {
+      drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, { color: '#38bdf8', lineWidth: 3 });
+      drawLandmarks(canvasCtx, results.poseLandmarks, { color: '#facc15', lineWidth: 2, radius: 4 });
+
+      const evalRes = evaluatePose(results.poseLandmarks);
+      feedbackText.textContent = evalRes.msg;
+      angleDebug.textContent = evalRes.debug;
+
+      if (evalRes.ok) {
+        hudBox.className = 'hud ok';
+        if (!holdStartTime) holdStartTime = Date.now();
+        const elapsed = ((Date.now() - holdStartTime) / 1000).toFixed(1);
+        timerEl.textContent = `Tahan: ${elapsed} dtk`;
+      } else {
+        hudBox.className = 'hud warn';
+        holdStartTime = null;
+        timerEl.textContent = 'Tahan: 0.0 dtk';
+      }
+
+      speak(evalRes.msg);
+    } else {
+      hudBox.className = 'hud';
+      feedbackText.textContent = 'Mencari tubuh di kamera... Pastikan pencahayaan cukup.';
+      holdStartTime = null;
+    }
+
+    canvasCtx.restore();
+  });
+
+  async function startCamera() {
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+    }
+    if (animId) cancelAnimationFrame(animId);
+
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      videoElement.srcObject = stream;
+      await videoElement.play();
+      startBtn.textContent = 'Kamera Aktif';
+
+      const processFrame = async () => {
+        if (videoElement.readyState >= 2) {
+          await pose.send({ image: videoElement });
+        }
+        animId = requestAnimationFrame(processFrame);
+      };
+      processFrame();
+    } catch (err) {
+      alert('Gagal mengakses kamera. Pastikan dibuka lewat HTTPS dan izin kamera aktif.\nError: ' + err.message);
+    }
+  }
+
+  startBtn.addEventListener('click', startCamera);
+</script>
+</body>
+</html>
