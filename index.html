@@ -7,33 +7,38 @@
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh}
-header,bar,.card{background:#1e293b;border:1px solid #334155}
+header,.bar,.card{background:#1e293b;border:1px solid #334155}
 header{padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
 .bar{padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px}
 select,input,button{padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#334155;color:#fff;font-size:14px}
 input{width:64px;text-align:center}
 button{background:#2563eb;border-color:#3b82f6;font-weight:700;cursor:pointer}
 button.sec{background:#475569}
-.card{margin:10px 14px 0;padding:10px;border-radius:12px;display:flex;gap:12px;align-items:center}
-.svgbox{width:84px;height:62px;background:#0f172a;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.card{margin:10px 14px 0;padding:10px 12px;border-radius:12px;display:flex;gap:12px;align-items:center}
+.imgbox{width:118px;height:82px;background:#0f172a;border:1px solid #334155;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
 .stage{position:relative;flex:1;margin:10px 14px 14px;background:#000;border-radius:12px;overflow:hidden;min-height:300px;border:1px solid #334155}
 video{position:absolute;width:1px;height:1px;opacity:.01}
-canvas{width:100%;height:100%;max-height:60vh;object-fit:contain;display:block}
-.hud{position:absolute;left:10px;right:10px;bottom:10px;padding:12px;border-radius:10px;background:rgba(15,23,42,.92);border:2px solid #475569}
+canvas{width:100%;height:100%;max-height:58vh;object-fit:contain;display:block}
+.hud{position:absolute;left:10px;right:10px;bottom:10px;padding:12px 14px;border-radius:12px;background:rgba(15,23,42,.92);border:2px solid #475569}
 .hud.ok{border-color:#22c55e}
 .hud.warn{border-color:#ef4444}
 .hud.done{border-color:#eab308}
-.prog{margin-top:8px;height:7px;background:#334155;border-radius:99px;overflow:hidden}
-.fill{height:100%;width:0;background:#22c55e}
-small{color:#94a3b8;display:block;margin-top:4px;font-size:12px}
+.hud-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.count-big{font-size:22px;font-weight:800;color:#38bdf8;white-space:nowrap}
+.hud.ok .count-big{color:#4ade80}
+.hud.done .count-big{color:#fde047}
+.prog{margin-top:8px;height:8px;background:#334155;border-radius:99px;overflow:hidden}
+.fill{height:100%;width:0;background:#22c55e;transition:width .15s linear}
+.hud.done .fill{background:#eab308}
+small{color:#94a3b8;display:block;margin-top:5px;font-size:12px}
 </style>
 </head>
 <body>
 <header>
   <b>AI Pose Trainer</b>
-  <b id="tmr" style="color:#38bdf8">0.0s / 30s</b>
+  <b id="tmr" style="color:#38bdf8">0s / 30s</b>
 </header>
 
 <div class="bar">
@@ -57,10 +62,10 @@ small{color:#94a3b8;display:block;margin-top:4px;font-size:12px}
 </div>
 
 <div class="card">
-  <div id="svgbox" class="svgbox"></div>
+  <div id="imgbox" class="imgbox"></div>
   <div>
     <div id="gtitle" style="font-weight:700;font-size:14px"></div>
-    <div id="gdesc" style="font-size:12px;color:#cbd5e1;margin-top:3px"></div>
+    <div id="gdesc" style="font-size:12px;color:#cbd5e1;margin-top:3px;line-height:1.35"></div>
   </div>
 </div>
 
@@ -68,7 +73,10 @@ small{color:#94a3b8;display:block;margin-top:4px;font-size:12px}
   <video id="vid" playsinline autoplay muted></video>
   <canvas id="cvs"></canvas>
   <div id="hud" class="hud">
-    <div id="fb" style="font-weight:700;font-size:15px">Klik "Mulai Kamera" lalu posisikan badan dari samping.</div>
+    <div class="hud-top">
+      <div id="fb" style="font-weight:700;font-size:15px">Klik "Mulai Kamera" lalu posisikan badan dari samping.</div>
+      <div id="cntBig" class="count-big">0s / 30s</div>
+    </div>
     <small id="dbg">Sudut: - | Status: Siap</small>
     <div class="prog"><div id="fill" class="fill"></div></div>
   </div>
@@ -78,16 +86,80 @@ small{color:#94a3b8;display:block;margin-top:4px;font-size:12px}
 const vid=document.getElementById('vid'),cvs=document.getElementById('cvs'),ctx=cvs.getContext('2d');
 const modeEl=document.getElementById('mode'),tvalEl=document.getElementById('tval'),tunitEl=document.getElementById('tunit');
 const startBtn=document.getElementById('start'),flipBtn=document.getElementById('flip'),sndBtn=document.getElementById('snd'),rstBtn=document.getElementById('rst');
-const hud=document.getElementById('hud'),fb=document.getElementById('fb'),dbg=document.getElementById('dbg'),tmr=document.getElementById('tmr'),fill=document.getElementById('fill');
-const svgbox=document.getElementById('svgbox'),gtitle=document.getElementById('gtitle'),gdesc=document.getElementById('gdesc');
+const hud=document.getElementById('hud'),fb=document.getElementById('fb'),cntBig=document.getElementById('cntBig'),dbg=document.getElementById('dbg'),tmr=document.getElementById('tmr'),fill=document.getElementById('fill');
+const imgbox=document.getElementById('imgbox'),gtitle=document.getElementById('gtitle'),gdesc=document.getElementById('gdesc');
 
 const GUIDES={
-  pushup:{t:'1. Push-up Hold',d:'Dada dekat lantai, badan lurus dari kepala ke tumit, pinggul tidak turun, siku condong ke belakang.',s:'<svg viewBox="0 0 90 60" width="76" height="54" stroke="#38bdf8" stroke-width="3" fill="none"><line x1="5" y1="52" x2="85" y2="52" stroke="#64748b" stroke-width="2"/><circle cx="20" cy="30" r="4" fill="#facc15" stroke="none"/><line x1="24" y1="33" x2="72" y2="42"/><line x1="28" y1="34" x2="25" y2="52" stroke="#4ade80"/><line x1="72" y1="42" x2="78" y2="52"/></svg>'},
-  splitsquat:{t:'2. Split Squat Hold',d:'Kaki depan & belakang terpisah, lutut depan ~90 derajat, lutut belakang dekat lantai, dada tegak.',s:'<svg viewBox="0 0 90 60" width="76" height="54" stroke="#38bdf8" stroke-width="3" fill="none"><line x1="5" y1="54" x2="85" y2="54" stroke="#64748b" stroke-width="2"/><circle cx="45" cy="12" r="4" fill="#facc15" stroke="none"/><line x1="45" y1="16" x2="45" y2="32"/><polyline points="45,32 27,32 27,54" stroke="#4ade80"/><polyline points="45,32 65,40 68,54"/></svg>'},
-  overcoming:{t:'3. Overcoming Hold',d:'Tahan tarikan handuk atau dorongan penuh dengan tenaga maksimal; siku tekuk sekitar 90 derajat.',s:'<svg viewBox="0 0 90 60" width="76" height="54" stroke="#38bdf8" stroke-width="3" fill="none"><line x1="5" y1="54" x2="85" y2="54" stroke="#64748b" stroke-width="2"/><circle cx="45" cy="13" r="4" fill="#facc15" stroke="none"/><line x1="45" y1="17" x2="45" y2="37"/><polyline points="45,23 32,29 39,36" stroke="#4ade80"/><polyline points="45,23 58,29 51,36" stroke="#4ade80"/><line x1="45" y1="37" x2="34" y2="54"/><line x1="45" y1="37" x2="56" y2="54"/></svg>'},
-  hollow:{t:'4. Hollow Body Hold',d:'Telentang, punggung bawah menempel rata ke lantai, kepala/bahu dan kaki terangkat membentuk lengkungan.',s:'<svg viewBox="0 0 90 60" width="76" height="54" stroke="#38bdf8" stroke-width="3" fill="none"><line x1="5" y1="50" x2="85" y2="50" stroke="#64748b" stroke-width="2"/><circle cx="18" cy="29" r="4" fill="#facc15" stroke="none"/><path d="M22 33 Q45 47 70 29" stroke="#4ade80"/></svg>'},
-  handstand:{t:'5. Wall Handstand',d:'Posisi terbalik dekat dinding, lengan lurus mengunci, dorong lantai, perut & bokong aktif.',s:'<svg viewBox="0 0 90 60" width="76" height="54" stroke="#38bdf8" stroke-width="3" fill="none"><line x1="70" y1="6" x2="70" y2="54" stroke="#64748b" stroke-width="2"/><line x1="10" y1="54" x2="82" y2="54" stroke="#64748b" stroke-width="2"/><line x1="50" y1="54" x2="50" y2="32" stroke="#4ade80"/><line x1="50" y1="32" x2="57" y2="14"/><circle cx="50" cy="38" r="4" fill="#facc15" stroke="none"/></svg>'},
-  lsit:{t:'6. L-Sit Hold',d:'Tumpuan tangan lurus menekan ke bawah, bahu jangan naik ke telinga, kaki lurus terangkat.',s:'<svg viewBox="0 0 90 60" width="76" height="54" stroke="#38bdf8" stroke-width="3" fill="none"><line x1="5" y1="54" x2="85" y2="54" stroke="#64748b" stroke-width="2"/><line x1="32" y1="38" x2="50" y2="38" stroke="#94a3b8"/><circle cx="41" cy="20" r="4" fill="#facc15" stroke="none"/><line x1="41" y1="24" x2="41" y2="38"/><line x1="41" y1="38" x2="41" y2="54" stroke="#4ade80"/><line x1="41" y1="38" x2="68" y2="38" stroke="#4ade80"/></svg>'}
+  pushup:{
+    t:'1. Push-up Hold (Tampak Samping)',
+    d:'Dada sejengkal dari lantai, badan lurus dari kepala ke tumit, pinggul tidak turun, siku masuk ke belakang.',
+    s:`<svg viewBox="0 0 120 82" width="110" height="76">
+      <rect x="0" y="68" width="120" height="14" fill="#1e293b"/>
+      <line x1="6" y1="68" x2="114" y2="68" stroke="#475569" stroke-width="2"/>
+      <circle cx="24" cy="44" r="7" fill="#cbd5e1"/>
+      <path d="M31 46 L86 55 L92 60 L84 62 L30 53 Z" fill="#38bdf8"/>
+      <path d="M38 50 L33 68 L39 68 L44 52 Z" fill="#4ade80"/>
+      <path d="M84 58 L95 68 L90 68 L80 61 Z" fill="#60a5fa"/>
+    </svg>`
+  },
+  splitsquat:{
+    t:'2. Split Squat Hold (Tampak Samping)',
+    d:'Kuda-kuda depan & belakang, lutut depan tekuk ~90°, lutut belakang hampir menyentuh lantai, dada tegak.',
+    s:`<svg viewBox="0 0 120 82" width="110" height="76">
+      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
+      <circle cx="60" cy="14" r="7" fill="#cbd5e1"/>
+      <path d="M54 22 L66 22 L65 46 L55 46 Z" fill="#38bdf8"/>
+      <path d="M56 45 L32 45 L32 72 L39 72 L39 51 L58 51 Z" fill="#4ade80"/>
+      <path d="M63 45 L86 55 L90 72 L84 72 L81 59 L61 50 Z" fill="#60a5fa"/>
+    </svg>`
+  },
+  overcoming:{
+    t:'3. Overcoming Hold (Tarik / Dorong)',
+    d:'Tahan tarikan handuk atau dorongan penuh dengan tenaga maksimal; siku menekuk sekitar 90°.',
+    s:`<svg viewBox="0 0 120 82" width="110" height="76">
+      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
+      <circle cx="60" cy="15" r="7" fill="#cbd5e1"/>
+      <path d="M53 23 L67 23 L66 49 L54 49 Z" fill="#38bdf8"/>
+      <path d="M53 28 L37 36 L46 44 L51 40 L44 35 L54 32 Z" fill="#4ade80"/>
+      <path d="M67 28 L83 36 L74 44 L69 40 L76 35 L66 32 Z" fill="#4ade80"/>
+      <path d="M55 49 L44 72 L51 72 L59 51 Z" fill="#60a5fa"/>
+      <path d="M65 49 L76 72 L69 72 L61 51 Z" fill="#60a5fa"/>
+    </svg>`
+  },
+  hollow:{
+    t:'4. Hollow Body Hold (Tampak Samping)',
+    d:'Telentang, punggung bawah menempel rata ke lantai, kepala/bahu dan kaki terangkat membentuk lengkungan.',
+    s:`<svg viewBox="0 0 120 82" width="110" height="76">
+      <line x1="6" y1="68" x2="114" y2="68" stroke="#475569" stroke-width="2"/>
+      <circle cx="22" cy="40" r="7" fill="#cbd5e1"/>
+      <path d="M29 44 Q60 63 94 38 L97 44 Q60 70 27 50 Z" fill="#4ade80"/>
+    </svg>`
+  },
+  handstand:{
+    t:'5. Wall Handstand (Tampak Samping)',
+    d:'Posisi terbalik dekat dinding, lengan lurus mengunci, dorong lantai, perut & bokong aktif.',
+    s:`<svg viewBox="0 0 120 82" width="110" height="76">
+      <rect x="92" y="8" width="7" height="64" fill="#475569" rx="2"/>
+      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
+      <path d="M68 72 L68 46 L76 46 L76 72 Z" fill="#4ade80"/>
+      <path d="M68 46 L72 22 L80 24 L76 47 Z" fill="#38bdf8"/>
+      <circle cx="71" cy="54" r="6" fill="#cbd5e1"/>
+    </svg>`
+  },
+  lsit:{
+    t:'6. L-Sit Hold (Tampak Samping)',
+    d:'Tumpuan tangan lurus menekan ke bawah, bahu jangan naik ke telinga, kaki lurus terangkat.',
+    s:`<svg viewBox="0 0 120 82" width="110" height="76">
+      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
+      <rect x="44" y="54" width="24" height="5" fill="#94a3b8" rx="1"/>
+      <rect x="46" y="59" width="4" height="13" fill="#64748b"/>
+      <rect x="62" y="59" width="4" height="13" fill="#64748b"/>
+      <circle cx="56" cy="24" r="7" fill="#cbd5e1"/>
+      <path d="M51 32 L61 32 L61 54 L51 54 Z" fill="#38bdf8"/>
+      <path d="M53 54 L53 72 L59 72 L59 54 Z" fill="#4ade80"/>
+      <path d="M60 48 L96 48 L96 54 L60 54 Z" fill="#4ade80"/>
+    </svg>`
+  }
 };
 
 let facing='user',snd=true,stream=null,raf=null,pose=null,busy=false;
@@ -100,7 +172,7 @@ function targetSec(){
 }
 function renderGuide(){
   const g=GUIDES[modeEl.value];
-  gtitle.textContent=g.t;gdesc.textContent=g.d;svgbox.innerHTML=g.s;
+  gtitle.textContent=g.t;gdesc.textContent=g.d;imgbox.innerHTML=g.s;
 }
 function say(txt,force=false){
   if(!snd||!('speechSynthesis' in window))return;
@@ -113,10 +185,15 @@ function say(txt,force=false){
     lastSpk=txt;lastSpkAt=now;
   }
 }
+function setCountDisplay(secNow,ts){
+  const label=secNow+'s / '+ts+'s';
+  tmr.textContent=label;
+  cntBig.textContent=label;
+}
 function resetAll(){
   state='idle';accMs=0;lastMs=null;lastSpk='';
   const ts=targetSec();
-  tmr.textContent='0.0s / '+ts+'s';
+  setCountDisplay(0,ts);
   fill.style.width='0%';
   hud.className='hud';
   fb.textContent=stream?'Tahan posisi sesuai contoh untuk mulai menghitung.':'Klik "Mulai Kamera" untuk menyalakan kamera.';
@@ -183,28 +260,33 @@ function stepTimer(res){
   const ts=targetSec(),tms=ts*1000,now=Date.now();
   if(state==='completed'){
     hud.className='hud done';fb.textContent='Target tercapai! Berhenti dan istirahat.';
-    tmr.textContent=ts.toFixed(1)+'s / '+ts+'s';fill.style.width='100%';
+    setCountDisplay(ts,ts);fill.style.width='100%';
     dbg.textContent=res.d+' | Status: Selesai';return;
   }
   if(res.ok){
-    if(state!=='counting'){state='counting';lastMs=now;lastSpk='';say('Posisi tepat, mulai hitung',true);}
-    else{if(lastMs)accMs+=(now-lastMs);lastMs=now;}
+    if(state!=='counting'){
+      state='counting';lastMs=now;lastSpk='';
+      say('Posisi tepat, mulai hitung',true);
+    }else{
+      if(lastMs)accMs+=(now-lastMs);
+      lastMs=now;
+    }
     if(accMs>=tms){
       accMs=tms;state='completed';hud.className='hud done';
       fb.textContent='Target tercapai! Berhenti dan istirahat.';
-      tmr.textContent=ts.toFixed(1)+'s / '+ts+'s';fill.style.width='100%';
+      setCountDisplay(ts,ts);fill.style.width='100%';
       dbg.textContent=res.d+' | Status: Selesai';
       say('Target tercapai, berhenti',true);return;
     }
-    const el=(accMs/1000).toFixed(1);
-    hud.className='hud ok';fb.textContent='Posisi tepat — sedang menghitung waktu...';
-    tmr.textContent=el+'s / '+ts+'s';fill.style.width=Math.min(100,(accMs/tms)*100)+'%';
-    dbg.textContent=res.d+' | Status: Menghitung';
+    const secNow=Math.floor(accMs/1000);
+    hud.className='hud ok';fb.textContent='Posisi tepat — lanjut menghitung...';
+    setCountDisplay(secNow,ts);fill.style.width=Math.min(100,(accMs/tms)*100)+'%';
+    dbg.textContent=res.d+' | Status: Menghitung ('+secNow+'s / '+ts+'s)';
   }else{
     lastMs=null;if(state==='counting')state='idle';
-    const el=(accMs/1000).toFixed(1);
+    const secNow=Math.floor(accMs/1000);
     hud.className='hud warn';fb.textContent=res.m;
-    tmr.textContent=el+'s / '+ts+'s';fill.style.width=Math.min(100,(accMs/tms)*100)+'%';
+    setCountDisplay(secNow,ts);fill.style.width=Math.min(100,(accMs/tms)*100)+'%';
     dbg.textContent=res.d+' | Status: Perbaiki Posisi';
     say(res.m,false);
   }
