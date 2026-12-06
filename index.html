@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AI Pose Trainer - 6 Gerakan Isometrik</title>
-  <!-- MediaPipe Pose & Drawing Utils -->
+  <title>AI Pose Trainer - Isometrik</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
@@ -13,44 +12,88 @@
     body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; min-height: 100vh; }
     header { padding: 12px 16px; background: #1e293b; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
     header h1 { font-size: 1rem; font-weight: 700; }
-    .controls { padding: 12px 16px; background: #1e293b; display: flex; flex-wrap: wrap; gap: 8px; }
-    select, button { padding: 10px 12px; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 600; }
-    select { flex: 1; min-width: 180px; background: #334155; color: #fff; }
-    button { background: #3b82f6; color: #fff; cursor: pointer; }
-    button.secondary { background: #475569; }
+    .timer-box { text-align: right; }
+    .timer-main { font-size: 1.05rem; font-weight: 800; color: #38bdf8; }
+    .timer-sub { font-size: 0.72rem; color: #94a3b8; }
+
+    .controls { padding: 10px 14px; background: #1e293b; display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #334155; }
+    select, input, button { padding: 9px 11px; border-radius: 8px; border: 1px solid #475569; font-size: 0.88rem; font-weight: 600; background: #334155; color: #fff; }
+    select { flex: 1; min-width: 170px; }
+    .target-group { display: flex; align-items: center; gap: 6px; background: #0f172a; padding: 4px 8px; border-radius: 8px; border: 1px solid #334155; }
+    .target-group label { font-size: 0.78rem; color: #cbd5e1; white-space: nowrap; }
+    .target-group input { width: 64px; padding: 6px 8px; text-align: center; background: #1e293b; }
+    .target-group select { min-width: unset; padding: 6px 8px; background: #1e293b; }
+
+    button { background: #2563eb; border-color: #3b82f6; cursor: pointer; }
+    button.secondary { background: #475569; border-color: #64748b; }
+    button.reset { background: #b45309; border-color: #d97706; }
     button:active { opacity: 0.85; }
-    .stage { position: relative; flex: 1; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; }
+
+    .guide-card { margin: 10px 14px 0; padding: 10px 12px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; display: flex; align-items: center; gap: 12px; }
+    .guide-svg-wrap { width: 88px; height: 68px; flex-shrink: 0; background: #0f172a; border-radius: 8px; display: flex; align-items: center; justify-content: center; border: 1px solid #334155; }
+    .guide-info { flex: 1; }
+    .guide-title { font-size: 0.88rem; font-weight: 700; color: #f8fafc; margin-bottom: 3px; }
+    .guide-desc { font-size: 0.78rem; color: #cbd5e1; line-height: 1.35; }
+
+    .stage { position: relative; flex: 1; margin: 10px 14px 14px; border-radius: 14px; display: flex; justify-content: center; align-items: center; background: #000; overflow: hidden; min-height: 300px; border: 1px solid #334155; }
     video { display: none; }
-    canvas { width: 100%; height: 100%; max-height: 72vh; object-fit: contain; }
-    .hud { position: absolute; bottom: 16px; left: 16px; right: 16px; padding: 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(6px); border: 2px solid #475569; transition: border-color 0.2s; }
+    canvas { width: 100%; height: 100%; max-height: 62vh; object-fit: contain; }
+
+    .hud { position: absolute; bottom: 12px; left: 12px; right: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(6px); border: 2px solid #475569; transition: border-color 0.2s, background 0.2s; }
     .hud.ok { border-color: #22c55e; }
     .hud.warn { border-color: #ef4444; }
-    .status-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 4px; display: flex; justify-content: space-between; }
-    .feedback-text { font-size: 1.15rem; font-weight: 700; color: #fff; }
+    .hud.done { border-color: #eab308; background: rgba(66, 32, 6, 0.94); }
+    .status-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; margin-bottom: 3px; display: flex; justify-content: space-between; gap: 8px; }
+    .feedback-text { font-size: 1.08rem; font-weight: 700; color: #fff; }
     .hud.ok .feedback-text { color: #4ade80; }
     .hud.warn .feedback-text { color: #f87171; }
-    .hint { font-size: 0.8rem; color: #cbd5e1; margin-top: 6px; }
+    .hud.done .feedback-text { color: #fde047; }
+    .progress-bar { margin-top: 8px; height: 7px; background: #334155; border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: #22c55e; transition: width 0.15s linear; }
+    .hud.done .progress-fill { background: #eab308; width: 100%; }
   </style>
 </head>
 <body>
 
 <header>
   <h1>AI Pose Trainer</h1>
-  <span id="timer" style="font-weight:700; color:#38bdf8;">Tahan: 0.0 dtk</span>
+  <div class="timer-box">
+    <div id="timerMain" class="timer-main">0.0s / 30s</div>
+    <div id="timerSub" class="timer-sub">Menunggu pose benar</div>
+  </div>
 </header>
 
 <div class="controls">
   <select id="modeSelect">
     <option value="pushup">1. Push-up Hold</option>
     <option value="splitsquat">2. Split Squat Hold</option>
-    <option value="overcoming">3. Overcoming Hold (Tarik Handuk)</option>
+    <option value="overcoming">3. Overcoming Hold</option>
     <option value="hollow">4. Hollow Body Hold</option>
     <option value="handstand">5. Wall Handstand</option>
     <option value="lsit">6. L-Sit Hold</option>
   </select>
+
+  <div class="target-group">
+    <label for="targetVal">Target:</label>
+    <input type="number" id="targetVal" value="30" min="1" max="600" />
+    <select id="targetUnit">
+      <option value="sec" selected>Detik</option>
+      <option value="min">Menit</option>
+    </select>
+  </div>
+
   <button id="startBtn">Mulai Kamera</button>
-  <button id="flipBtn" class="secondary">Balik Kamera</button>
+  <button id="flipBtn" class="secondary">Balik</button>
   <button id="voiceBtn" class="secondary">Suara: ON</button>
+  <button id="resetBtn" class="reset">Reset</button>
+</div>
+
+<div class="guide-card">
+  <div id="guideSvg" class="guide-svg-wrap"></div>
+  <div class="guide-info">
+    <div id="guideTitle" class="guide-title">1. Push-up Hold (Tampak Samping)</div>
+    <div id="guideDesc" class="guide-desc">Dada dekat lantai, badan lurus dari kepala ke tumit, pinggul jangan turun, siku masuk ke arah belakang.</div>
+  </div>
 </div>
 
 <div class="stage">
@@ -59,11 +102,11 @@
 
   <div id="hudBox" class="hud">
     <div class="status-title">
-      <span id="modeLabel">Mode: Push-up Hold</span>
+      <span id="stateLabel">Status: Siap</span>
       <span id="angleDebug">Sudut: -</span>
     </div>
-    <div id="feedbackText" class="feedback-text">Klik "Mulai Kamera" lalu posisikan seluruh badan terlihat dari samping.</div>
-    <div id="hintText" class="hint">Tips: Taruh HP menyandar 1.5 - 2 meter dari samping tubuh agar seluruh sendi terbaca jelas.</div>
+    <div id="feedbackText" class="feedback-text">Atur target waktu lalu klik "Mulai Kamera".</div>
+    <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
   </div>
 </div>
 
@@ -72,38 +115,159 @@
   const canvasElement = document.getElementById('outputCanvas');
   const canvasCtx = canvasElement.getContext('2d');
   const modeSelect = document.getElementById('modeSelect');
+  const targetValInput = document.getElementById('targetVal');
+  const targetUnitSelect = document.getElementById('targetUnit');
   const startBtn = document.getElementById('startBtn');
   const flipBtn = document.getElementById('flipBtn');
   const voiceBtn = document.getElementById('voiceBtn');
-  const hudBox = document.getElementById('hudBox');
-  const feedbackText = document.getElementById('feedbackText');
-  const hintText = document.getElementById('hintText');
-  const modeLabel = document.getElementById('modeLabel');
-  const angleDebug = document.getElementById('angleDebug');
-  const timerEl = document.getElementById('timer');
+  const resetBtn = document.getElementById('resetBtn');
 
-  let facingMode = 'user'; // 'user' (depan) atau 'environment' (belakang)
+  const guideSvg = document.getElementById('guideSvg');
+  const guideTitle = document.getElementById('guideTitle');
+  const guideDesc = document.getElementById('guideDesc');
+
+  const hudBox = document.getElementById('hudBox');
+  const stateLabel = document.getElementById('stateLabel');
+  const feedbackText = document.getElementById('feedbackText');
+  const angleDebug = document.getElementById('angleDebug');
+  const timerMain = document.getElementById('timerMain');
+  const timerSub = document.getElementById('timerSub');
+  const progressFill = document.getElementById('progressFill');
+
+  let facingMode = 'user';
   let voiceEnabled = true;
-  let lastSpoken = '';
-  let lastSpeakTime = 0;
-  let holdStartTime = null;
   let stream = null;
   let animId = null;
 
-  const hints = {
-    pushup: 'Posisi samping: Dada sejengkal dari lantai, badan lurus, siku masuk.',
-    splitsquat: 'Posisi samping: Kuda-kuda depan-belakang, lutut belakang hampir menyentuh lantai.',
-    overcoming: 'Posisi samping/depan: Tarik handuk kuat-kuat, siku menekuk sekitar 90 derajat.',
-    hollow: 'Posisi samping telentang: Punggung bawah menempel lantai, bahu & kaki terangkat.',
-    handstand: 'Posisi samping di dinding: Badan terbalik vertikal, siku lurus mengunci.',
-    lsit: 'Posisi samping di kursi/lantai: Tangan lurus menekan ke bawah, kaki terangkat lurus.'
+  // Status sesi latihan: 'idle' | 'counting' | 'completed'
+  let sessionState = 'idle';
+  let accumulatedMs = 0;
+  let lastTickMs = null;
+  let lastCorrectionSpoken = '';
+  let lastCorrectionTime = 0;
+
+  const poseGuides = {
+    pushup: {
+      title: '1. Push-up Hold (Tampak Samping)',
+      desc: 'Dada dekat lantai, garis badan lurus dari kepala ke tumit, pinggul tidak turun, siku condong ke belakang.',
+      svg: `<svg viewBox="0 0 100 70" width="82" height="62" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+        <line x1="8" y1="58" x2="92" y2="58" stroke="#64748b" stroke-width="2"/>
+        <circle cx="24" cy="36" r="5" fill="#facc15" stroke="none"/>
+        <line x1="28" y1="39" x2="78" y2="48"/>
+        <line x1="34" y1="40" x2="30" y2="58" stroke="#4ade80"/>
+        <line x1="78" y1="48" x2="86" y2="58"/>
+      </svg>`
+    },
+    splitsquat: {
+      title: '2. Split Squat Hold (Tampak Samping)',
+      desc: 'Kaki depan & belakang terpisah, lutut depan ~90°, lutut belakang hampir menyentuh lantai, dada tegak.',
+      svg: `<svg viewBox="0 0 100 70" width="82" height="62" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+        <line x1="8" y1="60" x2="92" y2="60" stroke="#64748b" stroke-width="2"/>
+        <circle cx="50" cy="14" r="5" fill="#facc15" stroke="none"/>
+        <line x1="50" y1="19" x2="50" y2="38"/>
+        <polyline points="50,38 30,38 30,60" stroke="#4ade80"/>
+        <polyline points="50,38 72,46 76,60"/>
+      </svg>`
+    },
+    overcoming: {
+      title: '3. Overcoming Hold (Tarik / Dorong)',
+      desc: 'Tahan tarikan handuk atau dorongan penuh dengan tenaga maksimal; siku menekuk sekitar 90° saat menarik.',
+      svg: `<svg viewBox="0 0 100 70" width="82" height="62" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+        <line x1="8" y1="60" x2="92" y2="60" stroke="#64748b" stroke-width="2"/>
+        <circle cx="50" cy="16" r="5" fill="#facc15" stroke="none"/>
+        <line x1="50" y1="21" x2="50" y2="43"/>
+        <polyline points="50,27 36,33 44,41" stroke="#4ade80"/>
+        <polyline points="50,27 64,33 56,41" stroke="#4ade80"/>
+        <line x1="50" y1="43" x2="38" y2="60"/>
+        <line x1="50" y1="43" x2="62" y2="60"/>
+      </svg>`
+    },
+    hollow: {
+      title: '4. Hollow Body Hold (Tampak Samping)',
+      desc: 'Telentang, punggung bawah menempel rata ke lantai, kepala/bahu dan kaki terangkat membentuk lengkungan dangkal.',
+      svg: `<svg viewBox="0 0 100 70" width="82" height="62" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+        <line x1="8" y1="56" x2="92" y2="56" stroke="#64748b" stroke-width="2"/>
+        <circle cx="22" cy="34" r="5" fill="#facc15" stroke="none"/>
+        <path d="M 27 38 Q 50 53 76 34" stroke="#4ade80"/>
+      </svg>`
+    },
+    handstand: {
+      title: '5. Wall Handstand (Tampak Samping)',
+      desc: 'Posisi terbalik vertikal dekat dinding, lengan lurus mengunci, dorong lantai, perut & bokong aktif.',
+      svg: `<svg viewBox="0 0 100 70" width="82" height="62" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+        <line x1="78" y1="8" x2="78" y2="62" stroke="#64748b" stroke-width="2"/>
+        <line x1="12" y1="62" x2="90" y2="62" stroke="#64748b" stroke-width="2"/>
+        <line x1="56" y1="62" x2="56" y2="38" stroke="#4ade80"/>
+        <line x1="56" y1="38" x2="64" y2="16"/>
+        <circle cx="56" cy="45" r="4.5" fill="#facc15" stroke="none"/>
+      </svg>`
+    },
+    lsit: {
+      title: '6. L-Sit Hold (Tampak Samping)',
+      desc: 'Tumpuan tangan lurus menekan ke bawah, bahu jangan naik ke telinga, kaki lurus terangkat sejajar pinggul.',
+      svg: `<svg viewBox="0 0 100 70" width="82" height="62" stroke="#38bdf8" stroke-width="3" fill="none" stroke-linecap="round">
+        <line x1="8" y1="60" x2="92" y2="60" stroke="#64748b" stroke-width="2"/>
+        <line x1="36" y1="44" x2="56" y2="44" stroke="#94a3b8" stroke-width="3"/>
+        <line x1="38" y1="44" x2="38" y2="60" stroke="#94a3b8"/>
+        <line x1="54" y1="44" x2="54" y2="60" stroke="#94a3b8"/>
+        <circle cx="46" cy="24" r="5" fill="#facc15" stroke="none"/>
+        <line x1="46" y1="29" x2="46" y2="44"/>
+        <line x1="46" y1="44" x2="46" y2="60" stroke="#4ade80"/>
+        <line x1="46" y1="44" x2="76" y2="44" stroke="#4ade80"/>
+      </svg>`
+    }
   };
 
+  function getTargetSeconds() {
+    const raw = parseFloat(targetValInput.value);
+    const valid = isNaN(raw) || raw <= 0 ? 30 : raw;
+    return targetUnitSelect.value === 'min' ? valid * 60 : valid;
+  }
+
+  function updateGuideUI() {
+    const g = poseGuides[modeSelect.value];
+    guideTitle.textContent = g.title;
+    guideDesc.textContent = g.desc;
+    guideSvg.innerHTML = g.svg;
+  }
+
+  function speakOnce(text, force = false) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    const now = Date.now();
+    if (force || (text !== lastCorrectionSpoken && now - lastCorrectionTime > 2500)) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'id-ID';
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+      lastCorrectionSpoken = text;
+      lastCorrectionTime = now;
+    }
+  }
+
+  function resetSession() {
+    sessionState = 'idle';
+    accumulatedMs = 0;
+    lastTickMs = null;
+    lastCorrectionSpoken = '';
+    const targetSec = getTargetSeconds();
+    timerMain.textContent = `0.0s / ${targetSec}s`;
+    timerSub.textContent = 'Menunggu pose benar';
+    progressFill.style.width = '0%';
+    hudBox.className = 'hud';
+    stateLabel.textContent = 'Status: Siap';
+    feedbackText.textContent = 'Posisikan badan sesuai contoh lalu tahan pose.';
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
   modeSelect.addEventListener('change', () => {
-    modeLabel.textContent = 'Mode: ' + modeSelect.options[modeSelect.selectedIndex].text;
-    hintText.textContent = 'Tips: ' + hints[modeSelect.value];
-    holdStartTime = null;
+    updateGuideUI();
+    resetSession();
   });
+
+  targetValInput.addEventListener('change', resetSession);
+  targetUnitSelect.addEventListener('change', resetSession);
+  resetBtn.addEventListener('click', resetSession);
 
   voiceBtn.addEventListener('click', () => {
     voiceEnabled = !voiceEnabled;
@@ -115,22 +279,6 @@
     if (stream) await startCamera();
   });
 
-  function speak(text) {
-    if (!voiceEnabled || !('speechSynthesis' in window)) return;
-    const now = Date.now();
-    // Ucapkan ulang hanya jika pesan berubah atau sudah lewat 4.5 detik
-    if (text !== lastSpoken || now - lastSpeakTime > 4500) {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = 'id-ID';
-      utter.rate = 1.05;
-      window.speechSynthesis.speak(utter);
-      lastSpoken = text;
-      lastSpeakTime = now;
-    }
-  }
-
-  // Hitung sudut di titik B dari tiga titik A-B-C (dalam derajat)
   function calcAngle(a, b, c) {
     const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
     let angle = Math.abs(radians * 180.0 / Math.PI);
@@ -138,15 +286,13 @@
     return Math.round(angle);
   }
 
-  // Ambil sisi tubuh yang lebih jelas terlihat kamera (kiri atau kanan)
   function getBestSide(lm) {
     const leftScore = (lm[11].visibility + lm[13].visibility + lm[23].visibility + lm[25].visibility) / 4;
     const rightScore = (lm[12].visibility + lm[14].visibility + lm[24].visibility + lm[26].visibility) / 4;
     if (leftScore >= rightScore) {
       return { shoulder: lm[11], elbow: lm[13], wrist: lm[15], hip: lm[23], knee: lm[25], ankle: lm[27] };
-    } else {
-      return { shoulder: lm[12], elbow: lm[14], wrist: lm[16], hip: lm[24], knee: lm[26], ankle: lm[28] };
     }
+    return { shoulder: lm[12], elbow: lm[14], wrist: lm[16], hip: lm[24], knee: lm[26], ankle: lm[28] };
   }
 
   function evaluatePose(lm) {
@@ -163,34 +309,34 @@
 
     if (mode === 'pushup') {
       const debug = `Badan:${bodyAngle}° | Siku:${elbowAngle}°`;
-      if (bodyAngle < 155) return { ok: false, msg: 'Pinggul turun atau terlalu tinggi, luruskan badan.', debug };
+      if (bodyAngle < 155) return { ok: false, msg: 'Pinggul turun atau melengkung, luruskan badan.', debug };
       if (elbowAngle > 135) return { ok: false, msg: 'Turunkan dada lebih rendah, tekuk siku.', debug };
       if (elbowAngle < 55) return { ok: false, msg: 'Terlalu rendah, naikkan dada sedikit.', debug };
-      return { ok: true, msg: 'Posisi Push-up Hold tepat! Tahan posisi.', debug };
+      return { ok: true, msg: 'Posisi tepat, hitung waktu berjalan.', debug };
     }
 
     if (mode === 'splitsquat') {
       const lKnee = calcAngle(lm[23], lm[25], lm[27]);
       const rKnee = calcAngle(lm[24], lm[26], lm[28]);
       const debug = `Lutut Kiri:${lKnee}° | Kanan:${rKnee}°`;
-      if (lKnee > 130 && rKnee > 130) return { ok: false, msg: 'Turunkan pinggul lebih rendah hingga lutut menekuk 90 derajat.', debug };
+      if (lKnee > 130 && rKnee > 130) return { ok: false, msg: 'Turunkan posisi hingga lutut menekuk sekitar 90 derajat.', debug };
       if (lKnee < 65 || rKnee < 65) return { ok: false, msg: 'Tekukan lutut terlalu dalam, naikkan sedikit.', debug };
-      return { ok: true, msg: 'Split Squat tepat! Jaga dada tetap tegak.', debug };
+      return { ok: true, msg: 'Posisi tepat, hitung waktu berjalan.', debug };
     }
 
     if (mode === 'overcoming') {
-      const debug = `Sudut Siku:${elbowAngle}°`;
-      if (elbowAngle > 125) return { ok: false, msg: 'Siku kurang menekuk, tarik handuk lebih dekat.', debug };
-      if (elbowAngle < 60) return { ok: false, msg: 'Siku terlalu rapat, renggangkan ke sudut 90 derajat.', debug };
-      return { ok: true, msg: 'Sudut tarik pas! Tarik maksimal dan tahan.', debug };
+      const debug = `Siku:${elbowAngle}°`;
+      if (elbowAngle > 125) return { ok: false, msg: 'Siku kurang menekuk, tarik lebih dekat.', debug };
+      if (elbowAngle < 60) return { ok: false, msg: 'Siku terlalu rapat, buka ke sudut 90 derajat.', debug };
+      return { ok: true, msg: 'Posisi tepat, tarik maksimal dan hitung berjalan.', debug };
     }
 
     if (mode === 'hollow') {
       const debug = `Pinggul:${hipAngle}° | Lutut:${kneeAngle}°`;
-      if (kneeAngle < 145) return { ok: false, msg: 'Lutut kurang lurus, luruskan kaki ke depan.', debug };
+      if (kneeAngle < 145) return { ok: false, msg: 'Lutut kurang lurus, luruskan kaki.', debug };
       if (hipAngle > 168) return { ok: false, msg: 'Angkat kaki dan bahu sedikit lebih tinggi.', debug };
       if (hipAngle < 120) return { ok: false, msg: 'Kaki terlalu tinggi, turunkan sedikit agar perut mengunci.', debug };
-      return { ok: true, msg: 'Hollow Body tepat! Kunci punggung bawah di lantai.', debug };
+      return { ok: true, msg: 'Posisi tepat, kunci punggung bawah dan hitung berjalan.', debug };
     }
 
     if (mode === 'handstand') {
@@ -198,19 +344,85 @@
       const debug = `Siku:${elbowAngle}° | Badan:${bodyAngle}°`;
       if (!isUpsideDown) return { ok: false, msg: 'Posisi belum terbalik, naikkan kaki ke dinding.', debug };
       if (elbowAngle < 160) return { ok: false, msg: 'Siku kurang lurus, kunci lengan dan dorong lantai.', debug };
-      if (bodyAngle < 155) return { ok: false, msg: 'Pinggang melengkung, kencangkan bokong dan luruskan badan.', debug };
-      return { ok: true, msg: 'Wall Handstand lurus dan solid! Tahan.', debug };
+      if (bodyAngle < 155) return { ok: false, msg: 'Pinggang melengkung, kencangkan bokong.', debug };
+      return { ok: true, msg: 'Posisi tepat, hitung waktu berjalan.', debug };
     }
 
     if (mode === 'lsit') {
       const debug = `Siku:${elbowAngle}° | Pinggul:${hipAngle}° | Lutut:${kneeAngle}°`;
       if (elbowAngle < 160) return { ok: false, msg: 'Siku kurang lurus, tekan tumpuan dan kunci lengan.', debug };
-      if (kneeAngle < 145) return { ok: false, msg: 'Lutut masih menekuk, luruskan kaki ke depan.', debug };
+      if (kneeAngle < 145) return { ok: false, msg: 'Lutut masih menekuk, luruskan kaki.', debug };
       if (hipAngle > 115) return { ok: false, msg: 'Angkat kaki lebih tinggi sejajar pinggul.', debug };
-      return { ok: true, msg: 'L-Sit sempurna! Tahan bahu tetap turun.', debug };
+      return { ok: true, msg: 'Posisi tepat, tahan bahu turun dan hitung berjalan.', debug };
     }
 
     return { ok: false, msg: 'Memindai pose...', debug: '-' };
+  }
+
+  function updateTimerAndFeedback(evalRes) {
+    const targetSec = getTargetSeconds();
+    const targetMs = targetSec * 1000;
+    const now = Date.now();
+
+    if (sessionState === 'completed') {
+      hudBox.className = 'hud done';
+      stateLabel.textContent = 'Status: Target Tercapai';
+      feedbackText.textContent = 'Target tercapai! Berhenti dan istirahat.';
+      timerMain.textContent = `${targetSec.toFixed(1)}s / ${targetSec}s`;
+      timerSub.textContent = 'Selesai';
+      progressFill.style.width = '100%';
+      return;
+    }
+
+    if (evalRes.ok) {
+      if (sessionState !== 'counting') {
+        sessionState = 'counting';
+        lastTickMs = now;
+        lastCorrectionSpoken = '';
+        // Bicara sekali saat mulai masuk mode hitung detik
+        speakOnce('Posisi tepat, mulai hitung', true);
+      } else {
+        if (lastTickMs) accumulatedMs += (now - lastTickMs);
+        lastTickMs = now;
+      }
+
+      if (accumulatedMs >= targetMs) {
+        accumulatedMs = targetMs;
+        sessionState = 'completed';
+        hudBox.className = 'hud done';
+        stateLabel.textContent = 'Status: Target Tercapai';
+        feedbackText.textContent = 'Target tercapai! Berhenti dan istirahat.';
+        timerMain.textContent = `${targetSec.toFixed(1)}s / ${targetSec}s`;
+        timerSub.textContent = 'Selesai';
+        progressFill.style.width = '100%';
+        speakOnce('Target tercapai, berhenti', true);
+        return;
+      }
+
+      const elapsedSec = (accumulatedMs / 1000).toFixed(1);
+      const pct = Math.min(100, (accumulatedMs / targetMs) * 100);
+      hudBox.className = 'hud ok';
+      stateLabel.textContent = 'Status: Menghitung Detik';
+      feedbackText.textContent = 'Posisi tepat — sedang menghitung waktu...';
+      timerMain.textContent = `${elapsedSec}s / ${targetSec}s`;
+      timerSub.textContent = `Sisa ${Math.max(0, (targetSec - parseFloat(elapsedSec))).toFixed(1)}s`;
+      progressFill.style.width = `${pct}%`;
+    } else {
+      // Pose belum tepat / keluar posisi
+      lastTickMs = null;
+      if (sessionState === 'counting') {
+        sessionState = 'idle';
+      }
+      const elapsedSec = (accumulatedMs / 1000).toFixed(1);
+      const pct = Math.min(100, (accumulatedMs / targetMs) * 100);
+      hudBox.className = 'hud warn';
+      stateLabel.textContent = 'Status: Perbaiki Posisi';
+      feedbackText.textContent = evalRes.msg;
+      timerMain.textContent = `${elapsedSec}s / ${targetSec}s`;
+      timerSub.textContent = 'Hitungan dijeda';
+      progressFill.style.width = `${pct}%`;
+      speakOnce(evalRes.msg, false);
+    }
   }
 
   const pose = new Pose({
@@ -226,76 +438,3 @@
 
   pose.onResults((results) => {
     canvasElement.width = videoElement.videoWidth;
-    canvasElement.height = videoElement.videoHeight;
-
-    canvasCtx.save();
-    canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
-
-    // Mirror tampilan jika memakai kamera depan
-    if (facingMode === 'user') {
-      canvasCtx.translate(canvasElement.width, 0);
-      canvasCtx.scale(-1, 1);
-    }
-
-    canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
-
-    if (results.poseLandmarks) {
-      drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, { color: '#38bdf8', lineWidth: 3 });
-      drawLandmarks(canvasCtx, results.poseLandmarks, { color: '#facc15', lineWidth: 2, radius: 4 });
-
-      const evalRes = evaluatePose(results.poseLandmarks);
-      feedbackText.textContent = evalRes.msg;
-      angleDebug.textContent = evalRes.debug;
-
-      if (evalRes.ok) {
-        hudBox.className = 'hud ok';
-        if (!holdStartTime) holdStartTime = Date.now();
-        const elapsed = ((Date.now() - holdStartTime) / 1000).toFixed(1);
-        timerEl.textContent = `Tahan: ${elapsed} dtk`;
-      } else {
-        hudBox.className = 'hud warn';
-        holdStartTime = null;
-        timerEl.textContent = 'Tahan: 0.0 dtk';
-      }
-
-      speak(evalRes.msg);
-    } else {
-      hudBox.className = 'hud';
-      feedbackText.textContent = 'Mencari tubuh di kamera... Pastikan pencahayaan cukup.';
-      holdStartTime = null;
-    }
-
-    canvasCtx.restore();
-  });
-
-  async function startCamera() {
-    if (stream) {
-      stream.getTracks().forEach(t => t.stop());
-    }
-    if (animId) cancelAnimationFrame(animId);
-
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
-      });
-      videoElement.srcObject = stream;
-      await videoElement.play();
-      startBtn.textContent = 'Kamera Aktif';
-
-      const processFrame = async () => {
-        if (videoElement.readyState >= 2) {
-          await pose.send({ image: videoElement });
-        }
-        animId = requestAnimationFrame(processFrame);
-      };
-      processFrame();
-    } catch (err) {
-      alert('Gagal mengakses kamera. Pastikan dibuka lewat HTTPS dan izin kamera aktif.\nError: ' + err.message);
-    }
-  }
-
-  startBtn.addEventListener('click', startCamera);
-</script>
-</body>
-</html>
