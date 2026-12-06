@@ -9,19 +9,41 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f172a;color:#f8fafc;display:flex;flex-direction:column;min-height:100vh}
-header,.bar,.card{background:#1e293b;border:1px solid #334155}
+header,.bar{background:#1e293b;border-bottom:1px solid #334155}
 header{padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
 .bar{padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px}
 select,input,button{padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#334155;color:#fff;font-size:14px}
 input{width:64px;text-align:center}
 button{background:#2563eb;border-color:#3b82f6;font-weight:700;cursor:pointer}
 button.sec{background:#475569}
-.card{margin:10px 14px 0;padding:10px 12px;border-radius:12px;display:flex;gap:12px;align-items:center}
-.imgbox{width:118px;height:82px;background:#0f172a;border:1px solid #334155;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
-.stage{position:relative;flex:1;margin:10px 14px 14px;background:#000;border-radius:12px;overflow:hidden;min-height:300px;border:1px solid #334155}
+button:disabled{opacity:.6}
+.stage{position:relative;flex:1;margin:10px 14px 14px;background:#000;border-radius:12px;overflow:hidden;min-height:68vh;border:1px solid #334155}
 video{position:absolute;width:1px;height:1px;opacity:.01}
-canvas{width:100%;height:100%;max-height:58vh;object-fit:contain;display:block}
-.hud{position:absolute;left:10px;right:10px;bottom:10px;padding:12px 14px;border-radius:12px;background:rgba(15,23,42,.92);border:2px solid #475569}
+canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+
+/* ===== Panduan: besar dulu, lalu mengecil ke pojok ===== */
+.guide{position:absolute;z-index:5;overflow:hidden;transition:all .5s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column}
+.guide.big{top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,.97);padding:14px;border-radius:0}
+.guide.pip{top:10px;left:10px;width:46%;max-width:260px;height:auto;aspect-ratio:200/158;background:rgba(15,23,42,.85);border:2px solid #22c55e;border-radius:10px;padding:4px;cursor:pointer}
+.g-title{font-weight:800;font-size:18px;color:#4ade80;margin-bottom:6px}
+.g-fig{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.g-fig svg{max-height:100%}
+.g-pts{list-style:none;margin:8px 0;font-size:14px;line-height:1.45;color:#e2e8f0}
+.g-pts li{padding-left:22px;position:relative;margin:3px 0}
+.g-pts li:before{content:'✓';position:absolute;left:2px;color:#4ade80;font-weight:900}
+.g-btns{display:flex;gap:8px}
+.g-btns button{flex:1;padding:12px;font-size:16px}
+.g-go{background:#16a34a;border-color:#22c55e}
+.g-hint{display:none;font-size:10px;text-align:center;color:#94a3b8}
+.guide.pip .g-title,.guide.pip .g-pts,.guide.pip .g-btns{display:none}
+.guide.pip .g-hint{display:block}
+
+.cd{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;font-size:120px;font-weight:900;color:#4ade80;text-shadow:0 0 30px rgba(34,197,94,.7);pointer-events:none}
+.cd.show{display:flex}
+.cd.pop{animation:pop .9s ease-out}
+@keyframes pop{0%{transform:scale(1.6);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.8);opacity:.2}}
+
+.hud{position:absolute;z-index:4;left:10px;right:10px;bottom:10px;padding:12px 14px;border-radius:12px;background:rgba(15,23,42,.92);border:2px solid #475569}
 .hud.ok{border-color:#22c55e}
 .hud.warn{border-color:#ef4444}
 .hud.done{border-color:#eab308}
@@ -61,20 +83,24 @@ small{color:#94a3b8;display:block;margin-top:5px;font-size:12px}
   <button id="rst" type="button" class="sec">Reset</button>
 </div>
 
-<div class="card">
-  <div id="imgbox" class="imgbox"></div>
-  <div>
-    <div id="gtitle" style="font-weight:700;font-size:14px"></div>
-    <div id="gdesc" style="font-size:12px;color:#cbd5e1;margin-top:3px;line-height:1.35"></div>
-  </div>
-</div>
-
 <div class="stage">
   <video id="vid" playsinline autoplay muted></video>
   <canvas id="cvs"></canvas>
+
+  <div id="guide" class="guide big">
+    <div id="gTitle" class="g-title"></div>
+    <div id="gFig" class="g-fig"></div>
+    <div class="g-hint">ketuk untuk perbesar</div>
+    <ul id="gPts" class="g-pts"></ul>
+    <div class="g-btns">
+      <button id="gGo" type="button" class="g-go">Siap, Mulai!</button>
+    </div>
+  </div>
+  <div id="cd" class="cd"></div>
+
   <div id="hud" class="hud">
     <div class="hud-top">
-      <div id="fb" style="font-weight:700;font-size:15px">Klik "Mulai Kamera" lalu posisikan badan dari samping.</div>
+      <div id="fb" style="font-weight:700;font-size:15px">Baca panduan, lalu tekan "Siap, Mulai!".</div>
       <div id="cntBig" class="count-big">0s / 30s</div>
     </div>
     <small id="dbg">Sudut: - | Status: Siap</small>
@@ -83,268 +109,465 @@ small{color:#94a3b8;display:block;margin-top:5px;font-size:12px}
 </div>
 
 <script>
-const vid=document.getElementById('vid'),cvs=document.getElementById('cvs'),ctx=cvs.getContext('2d');
-const modeEl=document.getElementById('mode'),tvalEl=document.getElementById('tval'),tunitEl=document.getElementById('tunit');
-const startBtn=document.getElementById('start'),flipBtn=document.getElementById('flip'),sndBtn=document.getElementById('snd'),rstBtn=document.getElementById('rst');
-const hud=document.getElementById('hud'),fb=document.getElementById('fb'),cntBig=document.getElementById('cntBig'),dbg=document.getElementById('dbg'),tmr=document.getElementById('tmr'),fill=document.getElementById('fill');
-const imgbox=document.getElementById('imgbox'),gtitle=document.getElementById('gtitle'),gdesc=document.getElementById('gdesc');
+// ===== Ilustrasi pose: figur berotot tampak samping, digambar dari koordinat sendi =====
+// Tiap pose punya posisi awal (from) & posisi tahan (to). Mode besar: dianimasikan; mode kecil: diam di posisi tahan.
+const FIG={
+  skin:'#e2e8f0',skinFar:'#94a3b8',pants:'#52627a',pantsFar:'#334155',edge:'#0f172a',
+  ok:'#22c55e',warn:'#ef4444',mark:'#4ade80'
+};
+// segmen: [sendiA, sendiB, tebal, jenis('skin'|'pants'|'shoe')]
+const SIDE_FAR=[['s','e2',10,'skin'],['e2','w2',8,'skin'],['p','k2',15,'pants'],['k2','a2',11,'pants'],['a2','t2',6,'shoe']];
+const SIDE_NEAR=[['p','k',15,'pants'],['k','a',11,'pants'],['a','t',6,'shoe'],['s','e',10,'skin'],['e','w',8,'skin']];
+const FRONT_LIMBS=[['sL','eL',10,'skin'],['eL','wL',8,'skin'],['sR','eR',10,'skin'],['eR','wR',8,'skin'],
+  ['pL','kL',15,'pants'],['kL','aL',11,'pants'],['pR','kR',15,'pants'],['kR','aR',11,'pants']];
 
-const GUIDES={
+function arcMark(J,a,b,c,ok,label){
+  const A=J[a],B=J[b],C=J[c],r=14;
+  const a1=Math.atan2(A[1]-B[1],A[0]-B[0]),a2=Math.atan2(C[1]-B[1],C[0]-B[0]);
+  let d=a2-a1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+  const p1=[B[0]+r*Math.cos(a1),B[1]+r*Math.sin(a1)],p2=[B[0]+r*Math.cos(a1+d),B[1]+r*Math.sin(a1+d)];
+  const deg=Math.round(Math.abs(d)*180/Math.PI),col=ok?FIG.mark:FIG.warn,mid=a1+d/2;
+  const tx=B[0]+(r+11)*Math.cos(mid),ty=B[1]+(r+11)*Math.sin(mid)+3;
+  return `<path d="M${B[0]} ${B[1]} L${p1[0]} ${p1[1]} A${r} ${r} 0 0 ${d>0?1:0} ${p2[0]} ${p2[1]} Z" fill="${col}" fill-opacity=".28" stroke="${col}" stroke-width="1.5"/>`+
+    `<text x="${tx}" y="${ty}" fill="${col}" font-size="9" font-weight="700" text-anchor="middle">${label||deg+'°'}</text>`;
+}
+function lineMark(J,names,col,dash){
+  const pts=names.map(n=>J[n].join(',')).join(' ');
+  return `<polyline points="${pts}" fill="none" stroke="${col||FIG.mark}" stroke-width="2.2" stroke-linecap="round" ${dash?'stroke-dasharray="5 4"':''} opacity=".95"/>`;
+}
+function tagMark(x,y,txt,col){
+  const w=txt.length*5.9+10;
+  return `<g><rect x="${x}" y="${y-9}" width="${w}" height="13" rx="3" fill="${col||FIG.ok}"/><text x="${x+5}" y="${y+1}" font-size="8.5" font-weight="800" fill="#04130a">${txt}</text></g>`;
+}
+const FLOOR='<rect x="0" y="128" width="200" height="12" fill="#111827"/><line x1="4" y1="128" x2="196" y2="128" stroke="#475569" stroke-width="1.5"/>';
+function chair(x){return `<g fill="#78350f" stroke="#451a03" stroke-width="1"><rect x="${x}" y="88" width="30" height="5" rx="1"/><rect x="${x+2}" y="93" width="3.5" height="35"/><rect x="${x+24.5}" y="93" width="3.5" height="35"/><rect x="${x+24.5}" y="52" width="3.5" height="37"/><rect x="${x+20}" y="56" width="10" height="3"/><rect x="${x+20}" y="66" width="10" height="3"/></g>`;}
+
+const POSES={
   pushup:{
-    t:'1. Push-up Hold (Tampak Samping)',
-    d:'Dada sejengkal dari lantai, badan lurus dari kepala ke tumit, pinggul tidak turun, siku masuk ke belakang.',
-    s:`<svg viewBox="0 0 120 82" width="110" height="76">
-      <rect x="0" y="68" width="120" height="14" fill="#1e293b"/>
-      <line x1="6" y1="68" x2="114" y2="68" stroke="#475569" stroke-width="2"/>
-      <circle cx="24" cy="44" r="7" fill="#cbd5e1"/>
-      <path d="M31 46 L86 55 L92 60 L84 62 L30 53 Z" fill="#38bdf8"/>
-      <path d="M38 50 L33 68 L39 68 L44 52 Z" fill="#4ade80"/>
-      <path d="M84 58 L95 68 L90 68 L80 61 Z" fill="#60a5fa"/>
-    </svg>`
+    view:'side',
+    from:{h:[36,80],n:[46,84],s:[52,88],e:[55,108],w:[56,128],e2:[59,108],w2:[61,128],p:[110,103],k:[141,111],a:[171,119],t:[177,128],k2:[142,112],a2:[172,120],t2:[179,128]},
+    to:  {h:[34,98],n:[44,103],s:[50,107],e:[66,115],w:[56,128],e2:[70,116],w2:[61,128],p:[110,113],k:[141,117],a:[171,121],t:[177,128],k2:[142,118],a2:[172,122],t2:[179,128]},
+    torso:['n','s','p'],
+    marks:J=>lineMark(J,['s','p','a'])+arcMark(J,'s','e','w',true)+tagMark(70,78,'BADAN LURUS'),
+    points:['Tangan selebar bahu, tepat di bawah dada','Turun sampai dada ± satu kepalan dari lantai','Badan satu garis lurus kepala–tumit','Pinggul jangan turun atau naik']
   },
   splitsquat:{
-    t:'2. Split Squat Hold (Tampak Samping)',
-    d:'Kuda-kuda depan & belakang, lutut depan tekuk ~90°, lutut belakang hampir menyentuh lantai, dada tegak.',
-    s:`<svg viewBox="0 0 120 82" width="110" height="76">
-      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
-      <circle cx="60" cy="14" r="7" fill="#cbd5e1"/>
-      <path d="M54 22 L66 22 L65 46 L55 46 Z" fill="#38bdf8"/>
-      <path d="M56 45 L32 45 L32 72 L39 72 L39 51 L58 51 Z" fill="#4ade80"/>
-      <path d="M63 45 L86 55 L90 72 L84 72 L81 59 L61 50 Z" fill="#60a5fa"/>
-    </svg>`
+    view:'side',
+    from:{h:[100,14],n:[100,26],s:[100,32],e:[112,46],w:[104,58],e2:[90,46],w2:[96,58],p:[100,62],k:[83,84],a:[74,123],t:[62,128],k2:[112,86],a2:[136,118],t2:[144,128]},
+    to:  {h:[100,36],n:[100,48],s:[100,54],e:[112,68],w:[104,80],e2:[90,68],w2:[96,80],p:[100,84],k:[74,86],a:[74,123],t:[62,128],k2:[110,118],a2:[136,118],t2:[144,128]},
+    torso:['n','s','p'],
+    marks:J=>lineMark(J,['p','s'],FIG.mark,true)+arcMark(J,'p','k','a',true)+arcMark(J,'p','k2','a2',true)+tagMark(118,30,'DADA TEGAK'),
+    points:['Satu kaki di depan, satu di belakang','Turun sampai lutut belakang hampir menyentuh lantai','Lutut depan ± 90°, dada tegak','Boleh pegangan kursi kalau goyang']
   },
   overcoming:{
-    t:'3. Overcoming Hold (Tarik / Dorong)',
-    d:'Tahan tarikan handuk atau dorongan penuh dengan tenaga maksimal; siku menekuk sekitar 90°.',
-    s:`<svg viewBox="0 0 120 82" width="110" height="76">
-      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
-      <circle cx="60" cy="15" r="7" fill="#cbd5e1"/>
-      <path d="M53 23 L67 23 L66 49 L54 49 Z" fill="#38bdf8"/>
-      <path d="M53 28 L37 36 L46 44 L51 40 L44 35 L54 32 Z" fill="#4ade80"/>
-      <path d="M67 28 L83 36 L74 44 L69 40 L76 35 L66 32 Z" fill="#4ade80"/>
-      <path d="M55 49 L44 72 L51 72 L59 51 Z" fill="#60a5fa"/>
-      <path d="M65 49 L76 72 L69 72 L61 51 Z" fill="#60a5fa"/>
-    </svg>`
+    view:'front',
+    from:{h:[100,22],n:[100,34],sL:[84,42],sR:[116,42],eL:[72,62],eR:[128,62],wL:[64,80],wR:[136,80],pL:[91,82],pR:[109,82],kL:[89,104],kR:[111,104],aL:[87,126],aR:[113,126]},
+    to:  {h:[100,22],n:[100,34],sL:[84,42],sR:[116,42],eL:[62,56],eR:[138,56],wL:[46,44],wR:[154,44],pL:[91,82],pR:[109,82],kL:[89,104],kR:[111,104],aL:[87,126],aR:[113,126]},
+    torso:['sL','sR','pR','pL'],
+    extra:'<g fill="#57534e"><rect x="36" y="6" width="7" height="122"/><rect x="157" y="6" width="7" height="122"/><rect x="36" y="4" width="128" height="6"/></g>',
+    marks:J=>arcMark(J,'sL','eL','wL',true)+arcMark(J,'sR','eR','wR',true)+tagMark(55,137,'DORONG MAKSIMAL',FIG.warn),
+    points:['Berdiri di kusen pintu (atau tarik handuk)','Siku menekuk ± 90°','Dorong/tarik SEKUAT tenaga 3–5 detik','Jangan tahan napas — hembuskan pelan']
   },
   hollow:{
-    t:'4. Hollow Body Hold (Tampak Samping)',
-    d:'Telentang, punggung bawah menempel rata ke lantai, kepala/bahu dan kaki terangkat membentuk lengkungan.',
-    s:`<svg viewBox="0 0 120 82" width="110" height="76">
-      <line x1="6" y1="68" x2="114" y2="68" stroke="#475569" stroke-width="2"/>
-      <circle cx="22" cy="40" r="7" fill="#cbd5e1"/>
-      <path d="M29 44 Q60 63 94 38 L97 44 Q60 70 27 50 Z" fill="#4ade80"/>
-    </svg>`
+    view:'side',
+    from:{h:[44,118],n:[56,121],s:[64,122],e:[44,122],w:[24,122],e2:[46,123],w2:[26,123],p:[106,124],k:[138,123],a:[168,122],t:[174,115],k2:[139,124],a2:[169,123],t2:[175,116]},
+    to:  {h:[54,104],n:[64,110],s:[72,114],e:[52,105],w:[32,97],e2:[54,106],w2:[34,98],p:[106,123],k:[138,116],a:[168,106],t:[173,99],k2:[139,117],a2:[169,107],t2:[175,100]},
+    torso:['n','s','p'],
+    marks:J=>lineMark(J,['w','s','p','a'])+tagMark(62,78,'PUNGGUNG MENEMPEL',FIG.ok),
+    points:['Telentang, tangan lurus melewati kepala','Punggung bawah MENEMPEL lantai','Angkat bahu dan kaki sedikit','Versi mudah: lutut ditekuk']
   },
   handstand:{
-    t:'5. Wall Handstand (Tampak Samping)',
-    d:'Posisi terbalik dekat dinding, lengan lurus mengunci, dorong lantai, perut & bokong aktif.',
-    s:`<svg viewBox="0 0 120 82" width="110" height="76">
-      <rect x="92" y="8" width="7" height="64" fill="#475569" rx="2"/>
-      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
-      <path d="M68 72 L68 46 L76 46 L76 72 Z" fill="#4ade80"/>
-      <path d="M68 46 L72 22 L80 24 L76 47 Z" fill="#38bdf8"/>
-      <circle cx="71" cy="54" r="6" fill="#cbd5e1"/>
-    </svg>`
+    view:'side',
+    from:{h:[110,104],n:[112,96],s:[114,92],e:[118,110],w:[120,128],e2:[121,110],w2:[123,128],p:[134,62],k:[146,44],a:[156,30],t:[158,22],k2:[147,45],a2:[157,31],t2:[159,23]},
+    to:  {h:[128,104],n:[130,96],s:[132,90],e:[130,110],w:[128,128],e2:[133,110],w2:[131,128],p:[138,56],k:[141,34],a:[143,12],t:[150,8],k2:[142,35],a2:[144,13],t2:[151,9]},
+    torso:['n','s','p'],
+    extra:'<rect x="152" y="0" width="10" height="128" fill="#57534e"/>',
+    marks:J=>lineMark(J,['w','s','p','a'])+tagMark(30,40,'SEJAUH TERKONTROL'),
+    points:['Jalan kaki naik dinding pelan-pelan','Lengan lurus terkunci, dorong lantai','Perut dan bokong kencang','Lewati kalau bahu/pergelangan sakit']
   },
   lsit:{
-    t:'6. L-Sit Hold (Tampak Samping)',
-    d:'Tumpuan tangan lurus menekan ke bawah, bahu jangan naik ke telinga, kaki lurus terangkat.',
-    s:`<svg viewBox="0 0 120 82" width="110" height="76">
-      <line x1="6" y1="72" x2="114" y2="72" stroke="#475569" stroke-width="2"/>
-      <rect x="44" y="54" width="24" height="5" fill="#94a3b8" rx="1"/>
-      <rect x="46" y="59" width="4" height="13" fill="#64748b"/>
-      <rect x="62" y="59" width="4" height="13" fill="#64748b"/>
-      <circle cx="56" cy="24" r="7" fill="#cbd5e1"/>
-      <path d="M51 32 L61 32 L61 54 L51 54 Z" fill="#38bdf8"/>
-      <path d="M53 54 L53 72 L59 72 L59 54 Z" fill="#4ade80"/>
-      <path d="M60 48 L96 48 L96 54 L60 54 Z" fill="#4ade80"/>
-    </svg>`
+    view:'side',
+    from:{h:[100,40],n:[100,52],s:[100,58],e:[101,75],w:[100,90],e2:[103,75],w2:[102,90],p:[104,98],k:[80,100],a:[78,124],t:[68,128],k2:[81,101],a2:[79,125],t2:[69,128]},
+    to:  {h:[100,30],n:[100,42],s:[100,48],e:[101,70],w:[100,90],e2:[103,70],w2:[102,90],p:[104,86],k:[78,86],a:[52,86],t:[46,79],k2:[79,87],a2:[53,87],t2:[47,80]},
+    torso:['n','s','p'],
+    extra:chair(86),
+    marks:J=>arcMark(J,'s','p','k',true)+lineMark(J,['s','w'])+tagMark(118,30,'BAHU TURUN'),
+    points:['Dua kursi, tangan sedikit lebih lebar dari pinggul','Lengan lurus, tekan ke bawah','Bahu jangan naik ke telinga','Angkat kaki — mulai dari lutut ditekuk']
   }
 };
 
-let facing='user',snd=true,stream=null,raf=null,pose=null,busy=false;
-let state='idle',accMs=0,lastMs=null,lastSpk='',lastSpkAt=0;
+function lerpJ(A,B,t){const o={};for(const k in B)o[k]=[A[k][0]+(B[k][0]-A[k][0])*t,A[k][1]+(B[k][1]-A[k][1])*t];return o;}
+function seg(J,a,b,w,kind,far){
+  const col=kind==='pants'?(far?FIG.pantsFar:FIG.pants):kind==='shoe'?(far?'#64748b':'#cbd5e1'):(far?FIG.skinFar:FIG.skin);
+  return `<line x1="${J[a][0]}" y1="${J[a][1]}" x2="${J[b][0]}" y2="${J[b][1]}" stroke="${FIG.edge}" stroke-width="${w+2}" stroke-linecap="round"/>`+
+         `<line x1="${J[a][0]}" y1="${J[a][1]}" x2="${J[b][0]}" y2="${J[b][1]}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+}
+function torsoPath(J,names,view){
+  if(view==='front'){
+    const [sL,sR,pR,pL]=names.map(n=>J[n]);
+    return `<path d="M${sL[0]-3} ${sL[1]-2} L${sR[0]+3} ${sR[1]-2} Q${sR[0]+2} ${sR[1]+22} ${pR[0]+2} ${pR[1]} L${pL[0]-2} ${pL[1]} Q${sL[0]-2} ${sL[1]+22} ${sL[0]-3} ${sL[1]-2} Z" fill="url(#gSkin)" stroke="${FIG.edge}" stroke-width="1.5"/>`+
+      `<path d="M${(sL[0]+pL[0])/2+4} ${pL[1]-8} L${(sR[0]+pR[0])/2-4} ${pR[1]-8} L${pR[0]+3} ${pR[1]+6} L${pL[0]-3} ${pL[1]+6} Z" fill="${FIG.pants}" stroke="${FIG.edge}" stroke-width="1"/>`+
+      `<line x1="100" y1="${sL[1]+10}" x2="100" y2="${pL[1]-10}" stroke="#94a3b8" stroke-width="1"/>`;
+  }
+  // tampak samping: dada lebih tebal dari pinggang
+  const [n,s,p]=names.map(k=>J[k]);
+  const dx=p[0]-s[0],dy=p[1]-s[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
+  const c1=[s[0]+nx*9,s[1]+ny*9],c2=[s[0]-nx*8,s[1]-ny*8],h1=[p[0]+nx*7,p[1]+ny*7],h2=[p[0]-nx*7,p[1]-ny*7];
+  const m1=[(s[0]+p[0])/2+nx*7,(s[1]+p[1])/2+ny*7],m2=[(s[0]+p[0])/2-nx*6,(s[1]+p[1])/2-ny*6];
+  return `<path d="M${c1} Q${m1} ${h1} L${h2} Q${m2} ${c2} Z" fill="url(#gSkin)" stroke="${FIG.edge}" stroke-width="1.5"/>`+
+    `<line x1="${n[0]}" y1="${n[1]}" x2="${s[0]}" y2="${s[1]}" stroke="${FIG.skin}" stroke-width="8" stroke-linecap="round"/>`+
+    `<circle cx="${p[0]}" cy="${p[1]}" r="8.5" fill="${FIG.pants}" stroke="${FIG.edge}" stroke-width="1.2"/>`;
+}
+function renderFigure(key,t,showMarks){
+  const P=POSES[key],J=lerpJ(P.from,P.to,t);
+  let g=P.view==='front'
+    ?FRONT_LIMBS.map(l=>seg(J,l[0],l[1],l[2],l[3],false)).join('')
+    :SIDE_FAR.map(l=>seg(J,l[0],l[1],l[2],l[3],true)).join('');
+  const torso=torsoPath(J,P.torso,P.view);
+  const near=P.view==='front'?'':SIDE_NEAR.map(l=>seg(J,l[0],l[1],l[2],l[3],false)).join('');
+  const head=`<circle cx="${J.h[0]}" cy="${J.h[1]}" r="8" fill="url(#gSkin)" stroke="${FIG.edge}" stroke-width="1.5"/><path d="M${J.h[0]-8} ${J.h[1]-1} A8 8 0 0 1 ${J.h[0]+8} ${J.h[1]-1} Z" fill="#334155"/>`;
+  const marks=showMarks&&t>.98?P.marks(J):'';
+  return `<svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" font-family="system-ui,sans-serif">`+
+    `<defs><linearGradient id="gSkin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f5f9"/><stop offset="1" stop-color="#94a3b8"/></linearGradient></defs>`+
+    FLOOR+(P.extra||'')+g+torso+near+head+marks+`</svg>`;
+}
 
+// ===== Elemen =====
+const $=id=>document.getElementById(id);
+const vid=$('vid'),cvs=$('cvs'),ctx=cvs.getContext('2d');
+const modeEl=$('mode'),tvalEl=$('tval'),tunitEl=$('tunit');
+const startBtn=$('start'),flipBtn=$('flip'),sndBtn=$('snd'),rstBtn=$('rst');
+const hud=$('hud'),fb=$('fb'),cntBig=$('cntBig'),dbg=$('dbg'),tmr=$('tmr'),fill=$('fill');
+const guideEl=$('guide'),gTitle=$('gTitle'),gFig=$('gFig'),gPts=$('gPts'),gGo=$('gGo'),cdEl=$('cd');
+
+const NAMES={pushup:'1. Push-up Hold',splitsquat:'2. Split Squat Hold',overcoming:'3. Overcoming Hold',hollow:'4. Hollow Body Hold',handstand:'5. Wall Handstand',lsit:'6. L-Sit Hold'};
+const DEFAULT_T={pushup:30,splitsquat:30,overcoming:5,hollow:30,handstand:20,lsit:15};
+const EXTRA={splitsquat:'Target berlaku per kaki — ganti kaki lalu Reset.',overcoming:'Ulangi beberapa kali dengan istirahat di antaranya.'};
+const GRACE_MS=800,MAX_DT=250,VIS=0.5;
+
+let facing='user',snd=true,stream=null,raf=null,pose=null,busy=false,wakeLock=null;
+let state='idle',accMs=0,lastMs=null,badSince=null,lastSpk='',lastSpkAt=0;
+let armed=false,cdTimer=null,figRaf=null,figStart=0,figLastDraw=0;
+
+// ===== Utilitas =====
 function targetSec(){
   const n=parseFloat(tvalEl.value);
-  const v=(isNaN(n)||n<=0)?30:n;
-  return tunitEl.value==='m'?v*60:v;
-}
-function renderGuide(){
-  const g=GUIDES[modeEl.value];
-  gtitle.textContent=g.t;gdesc.textContent=g.d;imgbox.innerHTML=g.s;
+  const v=(isNaN(n)||n<=0)?(DEFAULT_T[modeEl.value]||30):n;
+  return Math.max(1,Math.round(tunitEl.value==='m'?v*60:v));
 }
 function say(txt,force=false){
   if(!snd||!('speechSynthesis' in window))return;
   const now=Date.now();
-  if(force||(txt!==lastSpk && now-lastSpkAt>2500)){
+  if(force||(txt!==lastSpk&&now-lastSpkAt>2500)||(txt===lastSpk&&now-lastSpkAt>6000)){
     speechSynthesis.cancel();
-    const u=new SpeechSynthesisUtterance(txt);
-    u.lang='id-ID';u.rate=1.05;
-    speechSynthesis.speak(u);
+    const u=new SpeechSynthesisUtterance(txt);u.lang='id-ID';u.rate=1.05;speechSynthesis.speak(u);
     lastSpk=txt;lastSpkAt=now;
   }
 }
-function setCountDisplay(secNow,ts){
-  const label=secNow+'s / '+ts+'s';
-  tmr.textContent=label;
-  cntBig.textContent=label;
+function unlockSpeech(){if(!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u);}catch(e){}}
+async function keepAwake(){try{if('wakeLock' in navigator&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null;});}}catch(e){}}
+function setCountDisplay(secNow,ts){const l=secNow+'s / '+ts+'s';tmr.textContent=l;cntBig.textContent=l;}
+
+// ===== Panduan besar → kecil =====
+function fillGuide(){
+  const k=modeEl.value,P=POSES[k];
+  gTitle.textContent=NAMES[k];
+  gPts.innerHTML=P.points.concat(EXTRA[k]?[EXTRA[k]]:[]).map(t=>'<li>'+t+'</li>').join('');
+}
+function figLoop(ts){
+  if(!guideEl.classList.contains('big')){figRaf=null;return;}
+  if(ts-figLastDraw>33){ // ±30 fps cukup
+    figLastDraw=ts;
+    const c=((ts-figStart)/1000)%4; // 1,2 dtk turun → 1,8 dtk tahan → 1 dtk naik
+    const e=x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2;
+    const t=c<1.2?e(c/1.2):c<3?1:1-e((c-3)/1);
+    gFig.innerHTML=renderFigure(modeEl.value,t,true);
+  }
+  figRaf=requestAnimationFrame(figLoop);
+}
+function showGuideBig(){
+  cancelCountdown();armed=false;
+  if(state==='counting'){state='idle';lastMs=null;}
+  fillGuide();
+  guideEl.className='guide big';hud.style.visibility='hidden';
+  figStart=performance.now();if(!figRaf)figRaf=requestAnimationFrame(figLoop);
+}
+function shrinkGuide(){
+  guideEl.className='guide pip';hud.style.visibility='visible';
+  gFig.innerHTML=renderFigure(modeEl.value,1,true);
+}
+function cancelCountdown(){if(cdTimer){clearTimeout(cdTimer);cdTimer=null;}cdEl.className='cd';}
+function countdown(){
+  cancelCountdown();armed=false;
+  const steps=['3','2','1','Mulai!'];let i=0;
+  const next=()=>{
+    if(i<steps.length){
+      cdEl.textContent=steps[i];cdEl.className='cd show';void cdEl.offsetWidth;cdEl.className='cd show pop';
+      say(steps[i],true);i++;cdTimer=setTimeout(next,i===steps.length?700:1000);
+    }else{cdEl.className='cd';cdTimer=null;armed=true;lastSpk='';fb.textContent='Ambil posisi sesuai contoh di pojok.';}
+  };
+  fb.textContent='Bersiap...';next();
+}
+async function onReady(){
+  unlockSpeech();
+  if(!stream){await startCam();if(!stream)return;}
+  resetCounters();shrinkGuide();countdown();
+}
+
+// ===== Reset =====
+function resetCounters(){
+  state='idle';accMs=0;lastMs=null;badSince=null;lastSpk='';
+  setCountDisplay(0,targetSec());fill.style.width='0%';hud.className='hud';
+  dbg.textContent='Sudut: - | Status: Siap';
 }
 function resetAll(){
-  state='idle';accMs=0;lastMs=null;lastSpk='';
-  const ts=targetSec();
-  setCountDisplay(0,ts);
-  fill.style.width='0%';
-  hud.className='hud';
-  fb.textContent=stream?'Tahan posisi sesuai contoh untuk mulai menghitung.':'Klik "Mulai Kamera" untuk menyalakan kamera.';
-  dbg.textContent='Sudut: - | Status: Siap';
+  resetCounters();
   if('speechSynthesis' in window)speechSynthesis.cancel();
+  if(guideEl.classList.contains('big'))fb.textContent='Baca panduan, lalu tekan "Siap, Mulai!".';
+  else if(stream)countdown();
+  else fb.textContent='Klik "Mulai Kamera" untuk menyalakan kamera.';
 }
-function ang(a,b,c){
-  let d=Math.abs((Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x))*180/Math.PI);
-  if(d>180)d=360-d;
-  return Math.round(d);
+
+// ===== Geometri (piksel) =====
+function ang(a,b,c){let d=Math.abs((Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x))*180/Math.PI);if(d>180)d=360-d;return Math.round(d);}
+function tilt(a,b){return Math.round(Math.atan2(Math.abs(b.y-a.y),Math.abs(b.x-a.x))*180/Math.PI);}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+function seen(...p){return p.every(q=>q&&q.v>=VIS);}
+// hasil: ok, pesan, debug, dan viz (garis/sudut/titik yang digambar di badan)
+function result(checks,okMsg,d,viz){
+  const bad=checks.find(c=>c[0]);
+  return bad?{ok:false,m:bad[1],d,viz}:{ok:true,m:okMsg,d,viz};
 }
-function evalPose(lm){
-  const l=(lm[11].visibility+lm[13].visibility+lm[23].visibility+lm[25].visibility)/4;
-  const r=(lm[12].visibility+lm[14].visibility+lm[24].visibility+lm[26].visibility)/4;
-  const s=l>=r?{sh:lm[11],el:lm[13],wr:lm[15],hp:lm[23],kn:lm[25],an:lm[27]}:{sh:lm[12],el:lm[14],wr:lm[16],hp:lm[24],kn:lm[26],an:lm[28]};
-  if(s.sh.visibility<0.5||s.hp.visibility<0.5)return{ok:false,m:'Seluruh badan belum terlihat jelas.',d:'-'};
-  const ea=ang(s.sh,s.el,s.wr),ba=ang(s.sh,s.hp,s.an),ha=ang(s.sh,s.hp,s.kn),ka=ang(s.hp,s.kn,s.an);
+
+function evalPose(lm,W,H){
+  const P=i=>({x:lm[i].x*W,y:lm[i].y*H,v:lm[i].visibility??0});
+  const L={sh:P(11),el:P(13),wr:P(15),hp:P(23),kn:P(25),an:P(27)};
+  const R={sh:P(12),el:P(14),wr:P(16),hp:P(24),kn:P(26),an:P(28)};
+  const vs=o=>(o.sh.v+o.el.v+o.hp.v+o.kn.v)/4;
+  const s=vs(L)>=vs(R)?L:R;
   const m=modeEl.value;
+  const miss={ok:false,m:'Seluruh badan belum terlihat jelas, mundurkan kamera.',d:'-',viz:null};
+  if(m!=='overcoming'&&!seen(s.sh,s.hp))return miss;
+  const V={lines:[],arcs:[],dots:[]};
+
   if(m==='pushup'){
-    const d='Badan:'+ba+'° Siku:'+ea+'°';
-    if(ba<155)return{ok:false,m:'Pinggul turun atau melengkung, luruskan badan.',d};
-    if(ea>135)return{ok:false,m:'Turunkan dada lebih rendah, tekuk siku.',d};
-    if(ea<55)return{ok:false,m:'Terlalu rendah, naikkan dada sedikit.',d};
-    return{ok:true,m:'Posisi tepat, hitung berjalan.',d};
+    if(!seen(s.el,s.wr,s.an))return miss;
+    const ea=ang(s.sh,s.el,s.wr),ba=ang(s.sh,s.hp,s.an),tb=tilt(s.sh,s.an);
+    const t=(s.hp.x-s.sh.x)/((s.an.x-s.sh.x)||1),sag=s.hp.y>s.sh.y+t*(s.an.y-s.sh.y);
+    const horiz=tb<=35,straight=ba>=155,elbowOk=ea>=55&&ea<=120;
+    V.lines.push({pts:[s.sh,s.hp,s.an],ok:horiz&&straight});
+    V.arcs.push({a:s.sh,b:s.el,c:s.wr,ok:elbowOk,deg:ea});
+    if(!straight)V.dots.push({p:s.hp,ok:false});
+    return result([
+      [!horiz,'Ambil posisi push-up, badan mendatar, kamera dari samping.'],
+      [!straight,sag?'Pinggul turun, kencangkan perut dan bokong.':'Pinggul terlalu naik, turunkan sejajar badan.'],
+      [ea>120,'Turunkan dada lebih rendah, tekuk siku.'],
+      [ea<55,'Terlalu rendah, naikkan dada sedikit.']
+    ],'Posisi tepat, hitung berjalan.','Badan:'+ba+'° Siku:'+ea+'° Miring:'+tb+'°',V);
   }
   if(m==='splitsquat'){
-    const lk=ang(lm[23],lm[25],lm[27]),rk=ang(lm[24],lm[26],lm[28]);
-    const d='Lutut Kiri:'+lk+'° Kanan:'+rk+'°';
-    if(lk>130&&rk>130)return{ok:false,m:'Turunkan posisi hingga lutut sekitar 90 derajat.',d};
-    if(lk<65||rk<65)return{ok:false,m:'Tekukan lutut terlalu dalam, naikkan sedikit.',d};
-    return{ok:true,m:'Posisi tepat, hitung berjalan.',d};
+    if(!seen(L.hp,L.kn,L.an,R.hp,R.kn,R.an))return{ok:false,m:'Kedua kaki harus terlihat, kamera dari samping.',d:'-',viz:null};
+    const lk=ang(L.hp,L.kn,L.an),rk=ang(R.hp,R.kn,R.an);
+    const stanceOk=Math.abs(L.an.x-R.an.x)>=((dist(L.hp,L.kn)+dist(R.hp,R.kn))/2)*0.8,tt=tilt(s.hp,s.sh),torsoOk=tt>=60;
+    V.lines.push({pts:[s.hp,s.sh],ok:torsoOk},{pts:[L.an,R.an],ok:stanceOk});
+    V.arcs.push({a:L.hp,b:L.kn,c:L.an,ok:lk>=65&&lk<=130,deg:lk},{a:R.hp,b:R.kn,c:R.an,ok:rk>=65&&rk<=130,deg:rk});
+    return result([
+      [!stanceOk,'Buka kuda-kuda, satu kaki di depan dan satu di belakang.'],
+      [!torsoOk,'Tegakkan dada, jangan membungkuk.'],
+      [lk>130&&rk>130,'Turunkan posisi hingga lutut sekitar 90 derajat.'],
+      [lk<65||rk<65,'Tekukan lutut terlalu dalam, naikkan sedikit.']
+    ],'Posisi tepat, hitung berjalan.','Lutut Kiri:'+lk+'° Kanan:'+rk+'° Badan:'+tt+'°',V);
   }
   if(m==='overcoming'){
-    const d='Siku:'+ea+'°';
-    if(ea>125)return{ok:false,m:'Siku kurang menekuk, tarik lebih dekat.',d};
-    if(ea<60)return{ok:false,m:'Siku terlalu rapat, buka ke 90 derajat.',d};
-    return{ok:true,m:'Posisi tepat, tarik maksimal dan hitung berjalan.',d};
+    const arms=[L,R].filter(o=>seen(o.sh,o.el,o.wr)).map(o=>({o,a:ang(o.sh,o.el,o.wr)}));
+    if(!arms.length)return{ok:false,m:'Lengan belum terlihat jelas.',d:'-',viz:null};
+    arms.forEach(x=>V.arcs.push({a:x.o.sh,b:x.o.el,c:x.o.wr,ok:x.a>=60&&x.a<=125,deg:x.a}));
+    const ea=arms.reduce((b,x)=>Math.abs(x.a-90)<Math.abs(b-90)?x.a:b,arms[0].a);
+    return result([
+      [ea>125,'Siku kurang menekuk, tekuk sekitar 90 derajat.'],
+      [ea<60,'Siku terlalu rapat, buka ke 90 derajat.']
+    ],'Posisi tepat, dorong atau tarik maksimal.','Siku:'+ea+'°',V);
   }
   if(m==='hollow'){
-    const d='Pinggul:'+ha+'° Lutut:'+ka+'°';
-    if(ka<145)return{ok:false,m:'Lutut kurang lurus, luruskan kaki.',d};
-    if(ha>168)return{ok:false,m:'Angkat kaki dan bahu sedikit lebih tinggi.',d};
-    if(ha<120)return{ok:false,m:'Kaki terlalu tinggi, turunkan sedikit.',d};
-    return{ok:true,m:'Posisi tepat, kunci punggung bawah dan hitung berjalan.',d};
+    if(!seen(s.kn,s.an))return miss;
+    const ha=ang(s.sh,s.hp,s.kn),ka=ang(s.hp,s.kn,s.an),tb=tilt(s.sh,s.an);
+    const horiz=tb<=35,raised=s.hp.y>s.sh.y&&s.hp.y>s.an.y;
+    V.lines.push({pts:[s.sh,s.hp,s.an],ok:horiz&&raised});
+    V.arcs.push({a:s.sh,b:s.hp,c:s.kn,ok:ha>=120&&ha<=168,deg:ha});
+    if(ka<145)V.dots.push({p:s.kn,ok:false});
+    return result([
+      [!horiz,'Berbaring telentang, kamera dari samping.'],
+      [!raised,'Angkat bahu dan kaki dari lantai.'],
+      [ka<145,'Lutut kurang lurus, luruskan kaki.'],
+      [ha>168,'Angkat kaki dan bahu sedikit lebih tinggi.'],
+      [ha<120,'Kaki terlalu tinggi, turunkan sedikit.']
+    ],'Posisi tepat, kunci punggung bawah, hitung berjalan.','Pinggul:'+ha+'° Lutut:'+ka+'° Miring:'+tb+'°',V);
   }
   if(m==='handstand'){
-    const up=s.wr.y>s.sh.y&&s.sh.y>s.hp.y;
-    const d='Siku:'+ea+'° Badan:'+ba+'°';
-    if(!up)return{ok:false,m:'Posisi belum terbalik, naikkan kaki ke dinding.',d};
-    if(ea<160)return{ok:false,m:'Siku kurang lurus, kunci lengan.',d};
-    if(ba<155)return{ok:false,m:'Pinggang melengkung, kencangkan bokong.',d};
-    return{ok:true,m:'Posisi tepat, hitung berjalan.',d};
+    if(!seen(s.el,s.wr,s.an))return miss;
+    const up=s.wr.y>s.sh.y&&s.sh.y>s.hp.y,ea=ang(s.sh,s.el,s.wr),ba=ang(s.sh,s.hp,s.an),tb=tilt(s.wr,s.hp);
+    V.lines.push({pts:[s.wr,s.sh,s.hp,s.an],ok:up&&tb>=55&&ba>=155});
+    V.arcs.push({a:s.sh,b:s.el,c:s.wr,ok:ea>=160,deg:ea});
+    return result([
+      [!up,'Posisi belum terbalik, naikkan kaki ke dinding.'],
+      [tb<55,'Badan terlalu miring, dekatkan tangan ke dinding.'],
+      [ea<160,'Siku kurang lurus, kunci lengan.'],
+      [ba<155,'Pinggang melengkung, kencangkan bokong.']
+    ],'Posisi tepat, hitung berjalan.','Siku:'+ea+'° Badan:'+ba+'° Tegak:'+tb+'°',V);
   }
   if(m==='lsit'){
-    const d='Siku:'+ea+'° Pinggul:'+ha+'° Lutut:'+ka+'°';
-    if(ea<160)return{ok:false,m:'Siku kurang lurus, tekan tumpuan.',d};
-    if(ka<145)return{ok:false,m:'Lutut masih menekuk, luruskan kaki.',d};
-    if(ha>115)return{ok:false,m:'Angkat kaki lebih tinggi sejajar pinggul.',d};
-    return{ok:true,m:'Posisi tepat, tahan bahu turun dan hitung berjalan.',d};
+    if(!seen(s.el,s.wr,s.kn,s.an))return miss;
+    const ea=ang(s.sh,s.el,s.wr),ha=ang(s.sh,s.hp,s.kn),ka=ang(s.hp,s.kn,s.an),tt=tilt(s.hp,s.sh);
+    V.lines.push({pts:[s.hp,s.sh],ok:tt>=60},{pts:[s.hp,s.kn,s.an],ok:ka>=145});
+    V.arcs.push({a:s.sh,b:s.hp,c:s.kn,ok:ha<=115,deg:ha},{a:s.sh,b:s.el,c:s.wr,ok:ea>=160,deg:ea});
+    return result([
+      [tt<60,'Tegakkan badan di antara tumpuan.'],
+      [s.wr.y<s.sh.y,'Tangan menekan ke bawah di tumpuan.'],
+      [ea<160,'Siku kurang lurus, tekan tumpuan.'],
+      [ka<145,'Lutut masih menekuk, luruskan kaki.'],
+      [ha>115,'Angkat kaki lebih tinggi sejajar pinggul.']
+    ],'Posisi tepat, tahan bahu turun, hitung berjalan.','Siku:'+ea+'° Pinggul:'+ha+'° Lutut:'+ka+'°',V);
   }
-  return{ok:false,m:'Memindai pose...',d:'-'};
+  return{ok:false,m:'Memindai pose...',d:'-',viz:null};
+}
+
+// ===== Gambar garis bantu di atas badan (koordinat layar, sudah memperhitungkan mirror) =====
+function drawViz(V,w){
+  if(!V)return;
+  const X=p=>({x:facing==='user'?w-p.x:p.x,y:p.y});
+  const sc=Math.max(1,w/640),G='#22c55e',Rd='#ef4444';
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  V.lines.forEach(l=>{
+    const pts=l.pts.map(X);
+    ctx.strokeStyle=l.ok?G:Rd;ctx.lineWidth=6*sc;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=12*sc;
+    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+  });
+  ctx.shadowBlur=0;
+  V.arcs.forEach(a=>{
+    const A=X(a.a),B=X(a.b),C=X(a.c),r=34*sc,col=a.ok?G:Rd;
+    const a1=Math.atan2(A.y-B.y,A.x-B.x);let d=Math.atan2(C.y-B.y,C.x-B.x)-a1;
+    while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+    ctx.fillStyle=col+'55';ctx.strokeStyle=col;ctx.lineWidth=3*sc;
+    ctx.beginPath();ctx.moveTo(B.x,B.y);ctx.arc(B.x,B.y,r,a1,a1+d,d<0);ctx.closePath();ctx.fill();ctx.stroke();
+    const mid=a1+d/2;
+    const lx=B.x+Math.cos(mid)*(r+22*sc),ly=B.y+Math.sin(mid)*(r+22*sc);
+    ctx.font='bold '+Math.round(18*sc)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=4*sc;ctx.strokeStyle='#0f172a';ctx.strokeText(a.deg+'°',lx,ly);ctx.fillStyle=col;ctx.fillText(a.deg+'°',lx,ly);
+  });
+  V.dots.forEach(d=>{
+    const p=X(d.p);ctx.fillStyle=d.ok?G:Rd;ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=16*sc;
+    ctx.beginPath();ctx.arc(p.x,p.y,11*sc,0,Math.PI*2);ctx.fill();
+  });
+  ctx.restore();
+}
+
+// ===== Timer dengan toleransi goyang =====
+function showProgress(cls,msg,status,d){
+  const ts=targetSec();
+  hud.className='hud '+cls;fb.textContent=msg;
+  setCountDisplay(Math.floor(accMs/1000),ts);fill.style.width=Math.min(100,(accMs/(ts*1000))*100)+'%';
+  dbg.textContent=d+' | Status: '+status;
 }
 function stepTimer(res){
   const ts=targetSec(),tms=ts*1000,now=Date.now();
-  if(state==='completed'){
-    hud.className='hud done';fb.textContent='Target tercapai! Berhenti dan istirahat.';
-    setCountDisplay(ts,ts);fill.style.width='100%';
-    dbg.textContent=res.d+' | Status: Selesai';return;
-  }
+  if(state==='completed'){showProgress('done','Target tercapai! Istirahat, lalu tekan Reset untuk set berikutnya.','Selesai',res.d);return;}
   if(res.ok){
-    if(state!=='counting'){
-      state='counting';lastMs=now;lastSpk='';
-      say('Posisi tepat, mulai hitung',true);
-    }else{
-      if(lastMs)accMs+=(now-lastMs);
-      lastMs=now;
-    }
+    badSince=null;
+    if(state!=='counting'){state='counting';lastMs=now;lastSpk='';say(accMs>0?'Lanjut':'Posisi tepat, mulai hitung',true);}
+    else{accMs+=Math.min(now-lastMs,MAX_DT);lastMs=now;}
     if(accMs>=tms){
-      accMs=tms;state='completed';hud.className='hud done';
-      fb.textContent='Target tercapai! Berhenti dan istirahat.';
-      setCountDisplay(ts,ts);fill.style.width='100%';
-      dbg.textContent=res.d+' | Status: Selesai';
+      accMs=tms;state='completed';
+      showProgress('done','Target tercapai! Istirahat, lalu tekan Reset untuk set berikutnya.','Selesai',res.d);
       say('Target tercapai, berhenti',true);return;
     }
-    const secNow=Math.floor(accMs/1000);
-    hud.className='hud ok';fb.textContent='Posisi tepat — lanjut menghitung...';
-    setCountDisplay(secNow,ts);fill.style.width=Math.min(100,(accMs/tms)*100)+'%';
-    dbg.textContent=res.d+' | Status: Menghitung ('+secNow+'s / '+ts+'s)';
-  }else{
-    lastMs=null;if(state==='counting')state='idle';
-    const secNow=Math.floor(accMs/1000);
-    hud.className='hud warn';fb.textContent=res.m;
-    setCountDisplay(secNow,ts);fill.style.width=Math.min(100,(accMs/tms)*100)+'%';
-    dbg.textContent=res.d+' | Status: Perbaiki Posisi';
-    say(res.m,false);
+    const left=Math.ceil((tms-accMs)/1000);
+    if(left<=3)say(String(left));
+    showProgress('ok','Posisi tepat — lanjut menghitung...','Menghitung',res.d);return;
   }
+  if(state==='counting'){
+    if(badSince===null)badSince=now;
+    lastMs=now;
+    if(now-badSince<GRACE_MS){showProgress('ok','Tahan...','Menghitung (goyang)',res.d);return;}
+    state='idle';
+  }
+  showProgress('warn',res.m,'Perbaiki Posisi (hitungan dijeda)',res.d);
+  say(res.m);
 }
+
+// ===== Kamera & render =====
 function drawOut(results){
-  const w=vid.videoWidth||640,h=vid.videoHeight||480;
+  const src=(results&&results.image)||vid,w=vid.videoWidth||640,h=vid.videoHeight||480;
   if(cvs.width!==w||cvs.height!==h){cvs.width=w;cvs.height=h;}
   ctx.save();ctx.clearRect(0,0,w,h);
   if(facing==='user'){ctx.translate(w,0);ctx.scale(-1,1);}
-  if(vid.readyState>=2&&vid.videoWidth>0)ctx.drawImage(vid,0,0,w,h);
-  if(results&&results.poseLandmarks&&window.drawConnectors&&window.drawLandmarks){
-    window.drawConnectors(ctx,results.poseLandmarks,window.POSE_CONNECTIONS,{color:'#38bdf8',lineWidth:3});
-    window.drawLandmarks(ctx,results.poseLandmarks,{color:'#facc15',lineWidth:2,radius:4});
-    stepTimer(evalPose(results.poseLandmarks));
-  }else{
-    lastMs=null;hud.className='hud';fb.textContent='Pastikan seluruh badan terlihat di kamera.';
+  if(vid.readyState>=2&&vid.videoWidth>0)ctx.drawImage(src,0,0,w,h);
+  const lm=results&&results.poseLandmarks;
+  if(lm&&window.drawConnectors&&window.drawLandmarks){ // kerangka tipis, supaya garis bantu lebih menonjol
+    window.drawConnectors(ctx,lm,window.POSE_CONNECTIONS,{color:'rgba(255,255,255,.45)',lineWidth:2});
+    window.drawLandmarks(ctx,lm,{color:'rgba(250,204,21,.8)',lineWidth:1,radius:3});
   }
   ctx.restore();
+  if(!stream)return;
+  const res=lm?evalPose(lm,w,h):{ok:false,m:'Pastikan seluruh badan terlihat di kamera.',d:'-',viz:null};
+  drawViz(res.viz,w);
+  if(!armed)return; // panduan/hitung mundur: belum menghitung
+  stepTimer(res);
 }
 function initPose(){
   if(pose)return true;
-  if(!window.Pose){hud.className='hud warn';fb.textContent='Library pose belum termuat, cek internet lalu refresh.';return false;}
+  if(!window.Pose){fb.textContent='Library pose belum termuat, cek internet lalu refresh.';hud.className='hud warn';return false;}
   pose=new window.Pose({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/pose/'+f});
   pose.setOptions({modelComplexity:1,smoothLandmarks:true,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
   pose.onResults(drawOut);
   return true;
 }
+function stopCam(){if(raf){cancelAnimationFrame(raf);raf=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
 async function startCam(){
+  unlockSpeech();keepAwake();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    hud.style.visibility='visible';hud.className='hud warn';fb.textContent='Kamera butuh HTTPS atau localhost. Buka lewat alamat https://';return;
+  }
   startBtn.disabled=true;startBtn.textContent='Memuat...';
-  fb.textContent='Meminta izin kamera...';
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
-  if(raf){cancelAnimationFrame(raf);raf=null;}
+  stopCam();
   try{
     const okPose=initPose();
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480}},audio:false});
     vid.srcObject=stream;await vid.play();
-    startBtn.disabled=false;startBtn.textContent='Kamera Aktif';resetAll();
+    startBtn.disabled=false;startBtn.textContent='Kamera Aktif';
     const loop=async()=>{
       if(!stream)return;
       if(vid.readyState>=2){
-        if(okPose&&pose&&!busy){busy=true;try{await pose.send({image:vid});}catch(e){drawOut(null);}finally{busy=false;}}
+        if(okPose&&pose){if(!busy){busy=true;try{await pose.send({image:vid});}catch(e){drawOut(null);}finally{busy=false;}}}
         else drawOut(null);
       }
       raf=requestAnimationFrame(loop);
     };
     loop();
   }catch(e){
-    startBtn.disabled=false;startBtn.textContent='Mulai Kamera';
-    hud.className='hud warn';fb.textContent='Gagal buka kamera: '+(e.message||e);
+    stopCam();startBtn.disabled=false;startBtn.textContent='Mulai Kamera';
+    const msg=e&&e.name==='NotAllowedError'?'Izin kamera ditolak. Izinkan kamera di pengaturan browser.'
+      :e&&e.name==='NotFoundError'?'Kamera tidak ditemukan.'
+      :e&&e.name==='NotReadableError'?'Kamera sedang dipakai aplikasi lain.'
+      :'Gagal buka kamera: '+(e&&e.message||e);
+    hud.style.visibility='visible';hud.className='hud warn';fb.textContent=msg;
   }
 }
+
+// ===== Event =====
 startBtn.onclick=startCam;
+gGo.onclick=e=>{e.stopPropagation();onReady();};
+guideEl.onclick=()=>{if(guideEl.classList.contains('pip'))showGuideBig();};
 flipBtn.onclick=async()=>{facing=facing==='user'?'environment':'user';if(stream)await startCam();};
-sndBtn.onclick=()=>{snd=!snd;sndBtn.textContent=snd?'Suara: ON':'Suara: OFF';};
+sndBtn.onclick=()=>{snd=!snd;sndBtn.textContent=snd?'Suara: ON':'Suara: OFF';if(snd)unlockSpeech();else if('speechSynthesis' in window)speechSynthesis.cancel();};
 rstBtn.onclick=resetAll;
-modeEl.onchange=()=>{renderGuide();resetAll();};
-tvalEl.onchange=resetAll;tunitEl.onchange=resetAll;
-renderGuide();resetAll();
+modeEl.onchange=()=>{tvalEl.value=DEFAULT_T[modeEl.value];tunitEl.value='s';resetCounters();showGuideBig();fb.textContent='Baca panduan, lalu tekan "Siap, Mulai!".';};
+tvalEl.oninput=resetCounters;tunitEl.onchange=resetCounters;
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){if(stream)keepAwake();}
+  else{lastMs=null;if(state==='counting')state='idle';if('speechSynthesis' in window)speechSynthesis.cancel();}
+});
+tvalEl.value=DEFAULT_T[modeEl.value];
+resetCounters();showGuideBig();
 </script>
 </body>
 </html>
